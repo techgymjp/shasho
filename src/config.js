@@ -1,0 +1,76 @@
+// 調整する数値は、すべてこのファイルにあります。
+// 時間は秒、距離はメートル、速さはメートル毎秒。
+export const CONFIG = {
+  rounds: 10,
+
+  door: {
+    closeTime: 1.0,     // 押してから閉まりきるまで
+    openTime: 0.45,     // 開き直すのにかかる時間
+    width: 1.8,         // 全開のときの幅
+    bodyWidth: 0.7,     // すき間がこれより狭いとき、人が居ると接触
+    bodyDepth: 0.3,     // 体の前後の厚み(中心から片側)
+  },
+
+  time: {
+    unlock: 3.0,        // 発車メロディの長さ。鳴り終わるまで閉められない
+    onTime: 10.0,       // この時刻を過ぎると遅れが増えていく
+    reopenDelay: 3,     // 途中で離したときの遅れ
+    contactDelay: 10,   // 接触したときの遅れ
+    successUnder: 10,   // 遅れがこれより少なければ成功
+  },
+
+  run: {
+    speedMin: 3.8,      // 走る速さの下限と上限
+    speedMax: 4.7,
+    startDist: 33,      // 階段の上からドアまでの道のり
+  },
+
+  // 人の間隔。[1回目, 10回目] で、その間はなめらかに変わる
+  flow: {
+    spacing: [0.38, 0.56],     // かたまりの中での、前の人との間隔(最小, 最大)
+    gap: [1.7, 1.15],         // 閉められる切れ目の長さ
+    cluster: [2, 4],           // かたまりの人数(平均)
+    firstExtra: 5,             // 最初のかたまりに足す人数の最大。最初の切れ目の時刻をばらけさせる
+    sprintFrom: 2,             // 何回目から「急に速くなる人」が出るか
+    quitFrom: 3,               // 何回目から「あきらめる人」が出るか
+    trickRate: 0.85,           // 切れ目に癖のある人がからむ割合
+  },
+
+  // 急に速くなる人：かばんを胸に抱える → 加速
+  sprint: {
+    lead: 2.05,          // ふつうに走れば着く何秒前に、癖が出るか
+    tellTime: 0.75,     // かばんを抱えてから加速するまで
+    speedUp: 2.2,      // 速さが何倍になるか
+    accel: 14,
+  },
+
+  // あきらめる人：腕の振りが小さくなる → 歩く
+  quit: {
+    lead: 3.2,
+    tellTime: 1.2,      // 腕の振りが小さくなりきるまで
+    walk: 1.0,
+    walkFor: 1.6,       // 歩いてから立ち止まるまで
+    accel: 7,
+  },
+
+  // 癖の見た目の大きさ。1が標準。大きいほど分かりやすい
+  look: { tell: 1.0 },
+};
+
+// 画面の「調整」から動かせる倍率
+export const TUNABLES = [
+  { id: 'close', label: 'ドアが閉まる時間', min: 0.6, max: 1.6, step: 0.05 },
+  { id: 'speed', label: '走る速さ', min: 0.7, max: 1.4, step: 0.05 },
+  { id: 'gap', label: '人の切れ目の長さ', min: 0.7, max: 1.6, step: 0.05 },
+  { id: 'tell', label: '癖の大きさ', min: 0.4, max: 1.8, step: 0.1 },
+];
+
+export function tuned(t = {}) {
+  const c = structuredClone(CONFIG);
+  c.door.closeTime *= t.close ?? 1;
+  c.run.speedMin *= t.speed ?? 1;
+  c.run.speedMax *= t.speed ?? 1;
+  c.flow.gap = c.flow.gap.map((g) => g * (t.gap ?? 1));
+  c.look.tell *= t.tell ?? 1;
+  return c;
+}
