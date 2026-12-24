@@ -17,6 +17,8 @@
 <link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="vendor/three.core.min.js">
+<link rel="preload" as="fetch" href="assets/people.bin" crossorigin>
+<link rel="preload" as="fetch" href="assets/station.bin" crossorigin>
 </head>
 <body>
 <main id="stage" data-screen="title">
@@ -28,6 +30,7 @@
   </div>
   <p id="tip"></p>
   <div id="toast" role="status"><b></b><span></span></div>
+  <button id="call" hidden></button>
   <div id="pad"><i id="left"></i><i id="right"></i><b id="padText"></b></div>
 
   <section id="title">
@@ -48,6 +51,9 @@
     <h3 data-t="signs"></h3>
     <div class="sign"><svg viewBox="0 0 80 100" aria-hidden="true"><use href="#man"/><path d="M27 50Q22 64 34 66M53 50Q58 64 46 66" class="arm"/><rect x="24" y="53" width="32" height="24" rx="4" fill="#f0563f"/><path d="M2 40h12M0 54h14M2 68h12" class="speed"/></svg><p data-t="sprint"></p></div>
     <div class="sign"><svg viewBox="0 0 80 100" aria-hidden="true"><use href="#man"/><path d="M27 50L23 74M53 50L57 74" class="arm"/></svg><p data-t="quit"></p></div>
+    <div class="sign"><svg viewBox="0 0 80 100" aria-hidden="true"><use href="#man"/><path d="M27 50L20 66M53 50L62 64" class="arm"/><path d="M62 60V94M62 60q0-6 7-4" class="stick"/></svg><p data-t="assist"></p></div>
+    <div class="sign"><svg viewBox="0 0 80 100" aria-hidden="true"><g transform="translate(-6 14) scale(.8)"><use href="#man"/></g><g transform="translate(26 14) scale(.8)"><use href="#man"/></g></svg><p data-t="pair"></p></div>
+    <p data-t="clear"></p>
     <p data-t="rule"></p>
     <button id="backHow" class="main" data-t="back"></button>
   </section>
@@ -56,7 +62,7 @@
     <h2 data-t="rate"></h2>
     <strong id="rate" dir="ltr"></strong>
     <div id="marks"></div>
-    <dl><div><dt data-t="delay"></dt><dd id="rDelay" dir="ltr"></dd></div><div><dt data-t="touches"></dt><dd id="rTouch"></dd></div></dl>
+    <dl><div><dt data-t="score"></dt><dd id="rScore" dir="ltr"></dd></div><div><dt data-t="waited"></dt><dd id="rWait"></dd></div><div><dt data-t="delay"></dt><dd id="rDelay" dir="ltr"></dd></div><div><dt data-t="touches"></dt><dd id="rTouch"></dd></div></dl>
     <div class="col">
       <button id="share" class="main"></button>
       <button id="again" data-t="again"></button>

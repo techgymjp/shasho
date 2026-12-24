@@ -15,7 +15,7 @@ const params = new URLSearchParams(location.search);
 
 let t = {}, cfg = tuned(), view = null, ready = false;
 let screen = 'title', round = null, index = 0, results = [], ended = 0, demo = null;
-let toastTimer = 0;
+let toastTimer = 0, loaded = 0;
 
 // ---- 言語
 function setLang(id) {
@@ -25,8 +25,9 @@ function setLang(id) {
   document.title = t.title.replace('\u200b', '');
   document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t[e.dataset.t]; });
   $('lang').value = id;
+  $('call').textContent = t.call;
   $('lang').setAttribute('aria-label', t.lang);
-  $('start').textContent = ready ? t.start : t.loading;
+  $('start').textContent = ready ? t.start : `${t.loading} ${loaded}%`;
   $('share').textContent = t.share;
 }
 $('lang').append(...LANGS.map((l) => new Option(l.name, l.id)));
@@ -49,7 +50,7 @@ function nextRound() {
   audio.beep(false);
   audio.startMelody();
   const n = index + 1, f = cfg.flow;
-  tip(n === 1 ? t.release : n === f.sprintFrom ? t.sprint : n === f.quitFrom ? t.quit : '');
+  tip(n === 1 ? t.release : n === f.sprintFrom ? t.sprint : n === f.quitFrom ? t.quit : n === cfg.assist.rounds[0] ? t.assist : n === cfg.pair.rounds[0] ? t.pair : '');
   toast('');
   $('pips').innerHTML = Array.from({ length: cfg.rounds }, (_, i) => `<i class="${i < index ? (results[i].ok ? 'ok' : 'ng') : i === index ? 'now' : ''}"></i>`).join('');
 }
@@ -69,17 +70,31 @@ function handle(ev) {
   if (ev.type === 'closing') { audio.beep(true); toast(''); tip(''); }
   if (ev.type === 'reopen') { audio.beep(false); audio.sfx('open', 0.7); toast(t.reopened, '', true, 1100); }
   if (ev.type === 'contact') {
+    lastHit = ev.who;
     audio.beep(false); audio.sfx('touch', 0.8); audio.sfx('open', 0.6);
-    toast(t.touched, ev.who === 'sprint' ? t.why : '', true, 1900);
+    toast(t.touched, ev.who === 'sprint' ? t.why : t.body, true, 1900);
   }
   if (ev.type === 'closed') {
     audio.beep(false); audio.sfx('shut', 0.9);
-    const late = Math.floor(round.delay);
-    results.push({ ok: round.success, late, touch: round.contacts });
-    ended = 0.001;
-    toast(late ? t.late.replace('{n}', late) : t.onTime, '', !round.success);
-    setTimeout(() => audio.sfx(late ? 'late' : 'good', 0.7), 180);
-    setTimeout(() => audio.sfx('go', 0.5), 500);
+    if (index < 2) tip(t.clear);
+  }
+  if (ev.type === 'call') audio.sfx('call', 0.5);
+  if (ev.type === 'waited') { audio.sfx('thanks', 0.6); toast(t.waited, `+${cfg.score.waited}`, false, 1300); }
+  if (ev.type === 'depart' || ev.type === 'stopped' || ev.type === 'refused') {
+    const late = Math.floor(round.delay), ok = round.success;
+    results.push({ ok, late, touch: round.contacts, waited: round.waited, score: round.points });
+    ended = 0.001; hold = ok ? 1.9 : 3;
+    tip('');
+    if (ev.type !== 'refused') audio.sfx('buzz', 0.6);
+    if (ev.type === 'depart') {
+      // 失敗したときは、何が原因だったかを必ず出す
+      toast(late ? t.late.replace('{n}', late) : t.onTime, ok ? '' : round.contacts ? (lastHit === 'sprint' ? t.why : t.body) : t.tooLate, !ok);
+      setTimeout(() => audio.sfx(late ? 'late' : 'good', 0.7), 500);
+      setTimeout(() => audio.sfx('go', 0.5), 750);
+    } else {
+      toast(ev.type === 'stopped' ? t.stopped : t.next, ev.type === 'stopped' ? t.near : t.refused, true);
+      setTimeout(() => audio.sfx('late', 0.7), 500);
+    }
   }
 }
 
@@ -88,6 +103,8 @@ function finish() {
   $('rate').textContent = n + '%';
   $('marks').innerHTML = results.map((r) => `<i class="${r.ok ? 'ok' : 'ng'}"></i>`).join('');
   $('rDelay').textContent = results.reduce((s, r) => s + r.late, 0) + ({ ja: '秒', 'zh-Hant': '秒', ko: '초' }[document.documentElement.lang] ?? 's');
+  $('rScore').textContent = results.reduce((s, r) => s + r.score, 0);
+  $('rWait').textContent = results.reduce((s, r) => s + r.waited, 0);
   $('rTouch').textContent = results.reduce((s, r) => s + r.touch, 0);
   $('share').dataset.n = n;
   toast('');
@@ -95,7 +112,9 @@ function finish() {
 }
 
 // ---- 入力。画面のどこを押してもよい
-let pointer = null;
+let pointer = null, hold = 1.9, lastHit = '';
+const callOut = () => { if (screen === 'play') round.call(); };
+$('call').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); audio.wake(); callOut(); });
 stage.addEventListener('pointerdown', (e) => {
   if (screen !== 'play' || pointer !== null) return;
   e.preventDefault();
@@ -107,6 +126,7 @@ const up = (e) => { if (e.pointerId === pointer) { pointer = null; round?.releas
 addEventListener('pointerup', up);
 addEventListener('pointercancel', up);
 addEventListener('keydown', (e) => { if (e.code === 'Space' && screen === 'play') { e.preventDefault(); if (!e.repeat) round.press(); } });
+addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat) callOut(); });
 addEventListener('keyup', (e) => { if (e.code === 'Space' && screen === 'play') { e.preventDefault(); round?.release(); } });
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -135,9 +155,12 @@ const put = (k, v, fn) => { if (seen[k] !== v) { seen[k] = v; fn(v); } };
 function hud() {
   const late = round.delay;
   put('late', late > 0, (v) => $('clock').classList.toggle('late', v));
-  put('time', late > 0 ? '+' + Math.floor(late) : String(Math.ceil(cfg.time.onTime - round.t)), (v) => { $('time').textContent = v; });
+  put('time', late > 0 ? '+' + Math.floor(late) : String(Math.ceil(cfg.time.onTime - round.t + round.frozen)), (v) => { $('time').textContent = v; });
+  put('pause', !!round.waiting && round.door !== 'closed' && round.t > round.waiting.spawn, (v) => $('clock').classList.toggle('pause', v));
+  put('call', !!round.pair && !round.done && !round.locked, (v) => { $('call').hidden = !v; });
+  put('signal', round.door === 'closed' && !round.done, (v) => $('pad').classList.toggle('signal', v));
   put('lock', round.locked, (v) => $('pad').classList.toggle('lock', v));
-  put('text', round.locked ? t.wait : round.door === 'closing' ? t.letgo : round.door === 'closed' ? '' : t.hold, (v) => { $('padText').textContent = v; $('padText').hidden = !v; });
+  put('text', round.locked ? t.wait : round.door === 'closing' ? t.letgo : round.done ? '' : round.door === 'closed' ? t.signal : t.hold, (v) => { $('padText').textContent = v; $('padText').hidden = !v; });
   put('close', Math.round(round.close * 100), (v) => {
     const x = 82 * (1 - v / 100);
     $('left').style.transform = `translateX(${-x}%)`; $('right').style.transform = `translateX(${x}%)`;
@@ -173,8 +196,8 @@ function frame(now) {
   }
   if (ended) {
     ended += dt;
-    view.shift = 0.5 * 1.1 * Math.max(0, ended - 0.6) ** 2;
-    if (ended > 1.9) {
+    if (round.done === 'depart') view.shift = 0.5 * 1.1 * Math.max(0, ended - 0.7) ** 2 * (ended < 2 ? 1 : 0) || view.shift;
+    if (ended > hold) {
       if (++index >= cfg.rounds) { demo = null; finish(); return; }
       nextRound();
     }
@@ -207,13 +230,19 @@ if (params.has('tune')) {
   const fit = () => view.size(stage.clientWidth, stage.clientHeight);
   fit();
   new ResizeObserver(fit).observe(stage);
+  const progress = (k) => { loaded = Math.round(k * 95); $('start').textContent = `${t.loading} ${loaded}%`; };
+  progress(0);
+  try { await Promise.all([view.load(progress), audio.loadAudio()]); } catch (e) {
+    console.error(e);
+    $('start').textContent = '↻'; $('start').disabled = false; $('start').onclick = () => location.reload();
+    return;
+  }
   newDemo();
-  view.draw(demo, 0, null);
-  await audio.loadAudio();
+  for (let i = 0; i < 3; i++) view.draw(demo, 0.016, null);
   ready = true;
   $('start').disabled = false;
   $('start').textContent = t.start;
   last = performance.now();
   requestAnimationFrame(frame);
 })();
-if (params.has('test')) window.__game = { get round() { return round; }, get view() { return view; }, get screen() { return screen; }, get results() { return results; } };
+if (params.has('test')) window.__game = { get round() { return round; }, get view() { return view; }, get screen() { return screen; }, get results() { return results; }, jump(i) { while (results.length < i) results.push({ ok: true, late: 0, touch: 0, waited: 0, score: 100 }); index = i; nextRound(); } };

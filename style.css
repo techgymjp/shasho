@@ -24,7 +24,7 @@ h2{font-size:28px;line-height:1.2;font-weight:900}
 h3{font-size:20px;margin-top:6px}
 #how p{font-weight:600}
 .sign{display:flex;gap:16px;align-items:center;background:#fff;border-radius:16px;padding:10px 16px}
-.sign svg{width:76px;flex:none;overflow:visible}
+.sign svg{width:64px;flex:none;overflow:visible}
 .arm{fill:none;stroke:#2f8d97;stroke-width:8;stroke-linecap:round}
 .speed{fill:none;stroke:var(--door);stroke-width:4;stroke-linecap:round}
 #again{background:#fff}
@@ -40,7 +40,7 @@ h3{font-size:20px;margin-top:6px}
 #marks i{width:22px;height:30px}
 i.ok{background:#35b87a!important}i.ng{background:var(--ink)!important}
 #pips i.now{background:var(--sun)!important}
-dl{display:flex;gap:12px;width:100%;max-width:320px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:320px}
 dl div{flex:1;background:#fff;border-radius:14px;padding:10px}
 dt{font-size:14px;line-height:1.3}dd{font-size:26px;font-weight:900;margin:0}
 .next{font-size:15px}
@@ -55,7 +55,7 @@ dt{font-size:14px;line-height:1.3}dd{font-size:26px;font-weight:900;margin:0}
 #tip.on{display:block}
 #toast{position:absolute;top:27%;inset-inline:0;flex-direction:column;align-items:center;gap:8px;text-align:center}
 #toast.on{display:flex;animation:pop .22s ease-out}
-#toast b{font-size:34px;line-height:1.2;font-weight:900;padding:10px 24px;border-radius:16px;background:#35b87a;color:#08281a}
+#toast b{font-size:clamp(22px,7.4vw,32px);text-wrap:balance;margin-inline:16px;line-height:1.2;font-weight:900;padding:10px 24px;border-radius:16px;background:#35b87a;color:#08281a}
 #toast.bad b{background:var(--ink);color:#fff}
 #toast span:not(:empty){background:var(--paper);border-radius:12px;padding:6px 14px;margin-inline:16px}
 @keyframes pop{from{transform:scale(.7)}}
@@ -64,6 +64,11 @@ dt{font-size:14px;line-height:1.3}dd{font-size:26px;font-weight:900;margin:0}
 #left{left:0;border-right:5px solid var(--ink);transform:translateX(-82%)}
 #right{right:0;border-left:5px solid var(--ink);transform:translateX(82%)}
 #padText{position:relative;background:var(--paper);border-radius:12px;padding:6px 14px;font-size:18px;line-height:1.3;text-align:center;max-width:86%;unicode-bidi:plaintext}
+#clock.pause{background:#35b87a;color:#08281a}
+.stick{fill:none;stroke:#6a3a1e;stroke-width:4;stroke-linecap:round}
+#call{position:absolute;right:14px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 118px);background:#fff;font-size:18px;font-weight:900;min-height:60px;max-width:60%;border:4px solid var(--ink);touch-action:none;display:none}
+[data-screen=play] #call{display:block}
+#pad.signal{border-color:#35b87a;box-shadow:0 0 0 4px #35b87a}
 #pad.lock{background:#a9a094}
 #tune{position:absolute;inset:auto 14px 14px;background:#fff;border-radius:14px;padding:12px;font-size:14px;z-index:5;touch-action:auto}
 #tune label{display:grid;grid-template-columns:8em 1fr 3em;gap:8px;align-items:center;min-height:40px}

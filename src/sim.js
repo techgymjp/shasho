@@ -66,12 +66,17 @@ export class Round {
     this.boarded = 0;
     this.events = [];
     this.lastKind = '';
+    this.frozen = 0;           // 待つべき人のために止めた時間
+    this.waited = 0;
+    this.done = '';            // depart=発車 / stopped=運転士が止めた / refused=待つべき人の前で閉めた
+    this.culprit = -1;         // 失敗の原因になった人
     this.planned = cfg.time.unlock - 0.7;
     this.t = -cfg.run.startDist / cfg.run.speedMin - 1;
     this.plan();
     while (this.t < 0) this.move(DT);
     this.t = 0;
     this.events.length = 0;
+    this.guests();
   }
 
   between(a, b) { return a + (b - a) * this.rand(); }
@@ -85,6 +90,38 @@ export class Round {
     r.bag = type === 'sprint' || this.rand() < 0.55; // かばんを持つだけでは見分けられない
     r.spawn = arrival - travelTime(type, r.v0, this.cfg);
     this.pending.push(r);
+  }
+
+  // 回によって来る人たち
+  guests() {
+    const { assist, pair } = this.cfg, n = this.index + 1;
+    const extra = (type, d, v, more) => ({
+      ...makeRunner(type, v, this.cfg), d, id: this.nextId++, lane: 0.3, seed: this.rand(), bag: false, ...more,
+    });
+    if (assist.rounds.includes(n)) {
+      const type = assist.rounds.indexOf(n) % 2 ? 'cane' : 'stroller';
+      this.pending.push(extra(type, assist.dist, assist[type], { assist: true, spawn: this.between(...assist.appear) }));
+    }
+    if (pair.rounds.includes(n)) {
+      this.runners.push(extra('pair', 0.62, 0, { state: 'stay' }), extra('mate', -0.5, 0, { state: 'stay' }));
+    }
+  }
+  get pair() { return this.runners.find((r) => r.type === 'pair' && !r.called); }
+  // 声をかける
+  call() {
+    const p = this.pair;
+    if (!p || this.done) return false;
+    p.called = true;
+    this.events.push({ type: 'call' });
+    return true;
+  }
+  // 発車の合図をしてはいけない人（ドアに近すぎる人）
+  get tooNear() { return this.runners.find((r) => r.state !== 'in' && r.type !== 'mate' && r.d < this.cfg.clear.line); }
+  signal() {
+    const near = this.tooNear;
+    this.done = near ? 'stopped' : 'depart';
+    if (near) this.culprit = near.id;
+    this.events.push({ type: this.done });
   }
 
   // 「人のかたまり → 切れ目」を、先のほうまで作っておく
@@ -122,24 +159,34 @@ export class Round {
   }
 
   get delay() {
-    return this.penalty + Math.max(0, this.t - this.cfg.time.onTime);
+    return this.penalty + Math.max(0, this.t - this.frozen - this.cfg.time.onTime);
   }
   get locked() { return this.t < this.cfg.time.unlock; }
   get gapWidth() { return this.cfg.door.width * (1 - this.close); }
-  get success() { return this.door === 'closed' && this.delay < this.cfg.time.successUnder; }
+  get waiting() { return this.runners.find((r) => r.assist && r.state !== 'in'); }
+  get success() { return this.done === 'depart' && this.delay < this.cfg.time.successUnder; }
+
+  get points() {
+    const s = this.cfg.score;
+    return (this.success ? (this.delay < 1 ? s.onTime : s.late) : 0) + this.waited * s.waited + (this.done === 'refused' ? s.refused : 0);
+  }
 
   press() {
-    if (this.locked || this.door === 'closed') return false;
+    if (this.locked || this.done) return false;
+    if (this.door === 'closed') { this.signal(); return true; }
     this.holding = true;
     return true;
   }
   release() { this.holding = false; }
 
   step(dt = DT) {
-    if (this.door !== 'closed') {
+    if (!this.done) {
       this.t += dt;
-      this.moveDoor(dt);
-      this.plan();
+      if (this.door !== 'closed') {
+        if (this.waiting) this.frozen += dt;
+        this.moveDoor(dt);
+        this.plan();
+      }
     }
     this.move(dt, true);
   }
@@ -148,6 +195,8 @@ export class Round {
     const c = this.cfg.door;
     if (this.door === 'open' && this.holding) {
       this.door = 'closing';
+      this.culprit = -1;
+      this.closingAt = this.t;
       this.events.push({ type: 'closing' });
     }
     if (this.door === 'closing') {
@@ -159,17 +208,24 @@ export class Round {
       } else {
         this.close = Math.min(1, this.close + dt / c.closeTime);
         const hit = this.gapWidth < c.bodyWidth &&
-          this.runners.find((r) => r.state !== 'in' && Math.abs(r.d) < c.bodyDepth);
+          this.runners.find((r) => r.state !== 'in' && r.state !== 'stay' && Math.abs(r.d) < c.bodyDepth);
         if (hit) {
           this.door = 'opening';
           this.holding = false;
           this.penalty += this.cfg.time.contactDelay;
           this.contacts++;
           hit.bump = 1;
+          this.culprit = hit.id;
           this.events.push({ type: 'contact', who: hit.type, id: hit.id });
         } else if (this.close >= 1) {
           this.door = 'closed';
           this.events.push({ type: 'closed' });
+          const w = this.waiting;
+          if (w && this.closingAt - w.spawn > this.cfg.assist.grace) {
+            this.done = 'refused';
+            this.culprit = w.id;
+            this.events.push({ type: 'refused' });
+          }
         }
       }
     } else if (this.door === 'opening') {
@@ -189,11 +245,27 @@ export class Round {
     this.runners.sort((a, b) => a.d - b.d);
     for (const r of this.runners) {
       if (r.bump) r.bump = Math.max(0, r.bump - dt * 2.2);
+      if (r.state === 'stay') {
+        if (r.called) {
+          r.tt += dt;
+          r.v = r.tt > this.cfg.pair.react && r.d < 1.8 ? this.cfg.clear.speed : 0;
+          r.d += r.v * dt;
+        }
+        continue;
+      }
       if (r.state === 'in') { r.d -= Math.min(r.v, 2.6) * dt; continue; }
       if (this.door === 'closed') {
         // 閉まったら必ず止まる。ドアにはぶつからない
-        const room = r.d - 0.6;
+        const room = r.d - 0.6, k = this.cfg.clear;
         r.state = 'stop';
+        if (r.v === 0 || r.back) {
+          // 止まった人は、ひと呼吸おいてから黄色い線の外へ下がる
+          r.still = (r.still ?? 0) + dt;
+          r.back = r.still > k.pauseMin + (k.pauseMax - k.pauseMin) * r.seed && r.d < k.line + 0.15;
+          r.v = r.back ? k.speed : 0;
+          r.d += r.v * dt;
+          continue;
+        }
         r.v = room <= 0.02 ? 0 : Math.max(0, r.v - Math.max(5, (r.v * r.v) / (2 * room)) * dt);
         r.d -= r.v * dt;
         continue;
@@ -210,7 +282,7 @@ export class Round {
       }
       if (r.state === 'wait') r.state = 'run';
       advance(r, dt, this.cfg);
-      if (r.d < -c.bodyDepth) { r.state = 'in'; this.boarded++; }
+      if (r.d < -c.bodyDepth) { r.state = 'in'; this.boarded++; if (r.assist) { this.waited++; this.events.push({ type: 'waited' }); } }
     }
     this.runners = this.runners.filter((r) => r.d > -2.2);
   }

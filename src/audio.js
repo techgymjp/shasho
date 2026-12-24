@@ -36,6 +36,10 @@ export async function loadAudio() {
   await rest();
   buf.good = make(0.9, (t) => (bell(784, t) + bell(1174.7, t - 0.11)) * 0.32);
   buf.late = make(0.7, (t) => (bell(440, t) + bell(392, t - 0.14)) * 0.3);
+  // 発車の合図（短く2回）と、声かけの笛
+  buf.buzz = make(0.62, (t) => { const on = t < 0.22 || (t > 0.32 && t < 0.6); return on ? Math.sign(sin(196, t)) * 0.1 + sin(392, t) * 0.12 : 0; });
+  buf.call = make(0.5, (t) => (t < 0.16 || (t > 0.22 && t < 0.48) ? sin(2250 + 60 * sin(38, t), t) * 0.2 * Math.min(1, (t % 0.22) * 90) : 0));
+  buf.thanks = make(0.8, (t) => (bell(587.3, t) + bell(880, t - 0.12)) * 0.3);
   let l3 = 0;
   buf.go = make(2, (t) => { l3 += (noise() - l3) * 0.05; const e = Math.min(1, t * 1.5, (2 - t) * 2); return (sin(58 + t * 26, t) * 0.35 + sin(116 + t * 52, t) * 0.14 + l3 * 0.9) * e; });
   try {
