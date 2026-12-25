@@ -7,8 +7,8 @@ const UNITS = {
     interstitial: 'ca-app-pub-3940256099942544/1033173712',
     rewarded: 'ca-app-pub-3940256099942544/5224354917',
   },
-  // このゲームの広告ユニット。AdMob に登録したら入れる。空の種類は、Google Play 用のビルドでも出さない
-  production: { banner: '', interstitial: '', rewarded: '' },
+  // このゲームの広告ユニット。空の種類は、Google Play 用のビルドでも出さない
+  production: { banner: 'ca-app-pub-6411535997477460/7274994241', interstitial: 'ca-app-pub-6411535997477460/6891850867', rewarded: '' },
 };
 const RETRY_MS = 20000; // 読み込みに失敗したら少し待って再挑戦する
 const cap = window.Capacitor, AdMob = cap?.isNativePlatform?.() ? cap.Plugins?.AdMob : null;
@@ -57,7 +57,9 @@ async function init() {
     ready = c.canRequestAds !== false; needPrivacy = c.privacyOptionsRequirementStatus === 'REQUIRED';
   } catch { ready = true; }
   let rewarded = false; const on = (n, f) => AdMob.addListener(n, f);
-  on('bannerAdSizeChanged', (i) => { height = i?.height || 0; space(); }); on('bannerAdFailedToLoad', () => { height = 0; space(); });
+  on('bannerAdSizeChanged', (i) => { height = i?.height || 0; space(); }); 
+  // 読み込めなかったバナーは消えているので、少し待って作り直す（電波が戻ったときのため）
+  on('bannerAdFailedToLoad', () => { created = visible = false; height = 0; space(); setTimeout(updateBanner, RETRY_MS); });
   on('interstitialAdDismissed', () => done?.(true)); on('interstitialAdFailedToShow', () => done?.(false));
   on('onRewardedVideoAdShowed', () => { rewarded = false; }); on('onRewardedVideoAdReward', () => { rewarded = true; });
   on('onRewardedVideoAdDismissed', () => done?.(rewarded)); on('onRewardedVideoAdFailedToShow', () => done?.(false));

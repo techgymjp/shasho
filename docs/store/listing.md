@@ -42,9 +42,9 @@
 - ホーム画面の名前：駆け込み乗車お断り ／ Doors Closing!（ほか18言語は `android/app/src/main/res/values-*/strings.xml`）
 - デフォルトの言語：日本語　アプリかゲームか：ゲーム　料金：無料
 
-## 広告の ID が届いたら入れる場所
+## 広告の ID を入れる場所
 
 1. アプリ ID（`~` が入るほう）：`android/app/src/main/res/values/strings.xml` の `admob_app_id`
 2. 広告ユニット ID 3つ（`/` が入るほう）：`src/ads.js` の `production`
 
-ID がそろうまで、リリース用のビルドは広告なしで作られます。
+ID が空の種類は、リリース用のビルドでも出ません。

@@ -2,6 +2,8 @@
 const cap = window.Capacitor, P = cap?.isNativePlatform?.() ? cap.Plugins : null;
 export const isApp = !!P;
 export const onBack = (fn) => P?.App?.addListener('backButton', fn);
+// 別のアプリに移ったとき（遅い端末では visibilitychange が届かないことがある）
+export const onLeave = (fn) => P?.App?.addListener('pause', fn);
 export const exitApp = () => P?.App?.exitApp();
 // 共有メニューを出したら true。画像は一度、アプリの一時置き場に書いてから渡す
 export async function shareApp(text, url, photo) {

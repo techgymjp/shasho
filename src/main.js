@@ -3,7 +3,7 @@ import { Round, DT } from './sim.js';
 import { View } from './view.js';
 import * as audio from './audio.js';
 import { LOOK_NAMES } from './faces.js';
-import { isApp, onBack, exitApp, shareApp } from './native.js';
+import { isApp, onBack, onLeave, exitApp, shareApp } from './native.js';
 import { ads } from './ads.js';
 import { APP_VERSION } from './build-info.js';
 import { LANGS, RTL, strings, pickLang } from './i18n.js';
@@ -104,12 +104,12 @@ function tip(s) { $('tip').textContent = s; $('tip').classList.toggle('on', !!s)
 function toast(s, sub = '', bad = false, ms = 0) {
   clearTimeout(toastTimer);
   const e = $('toast');
-  e.className = '';
+  e.className = ''; stage.classList.toggle('toasting', !!s);
   if (!s) return;
   e.children[0].textContent = s; e.children[1].textContent = sub;
   void e.offsetWidth;
   e.className = bad ? 'on bad' : 'on';
-  if (ms) toastTimer = setTimeout(() => { e.className = ''; }, ms);
+  if (ms) toastTimer = setTimeout(() => { e.className = ''; stage.classList.remove('toasting'); }, ms);
 }
 
 function handle(ev) {
@@ -253,6 +253,7 @@ onBack(() => {
   if (busy || ads.showing) return;
   if (screen === 'title' || screen === 'result') exitApp(); else if (screen === 'play') pause(); else $({ how: 'backHow', pause: 'resume', offer: 'giveUp' }[screen]).click();
 });
+onLeave(() => { if (!ads.showing) pause(); });
 if (isApp) { ads.banner(true); ads.started.then(() => { $('adSet').hidden = !ads.needPrivacy; }); $('adSet').onclick = ads.privacy; }
 $('ver').textContent = APP_VERSION;
 // 結果を1枚の画像にする

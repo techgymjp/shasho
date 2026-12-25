@@ -78,9 +78,9 @@ await until("!document.querySelector('#start').disabled");
 await until("parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--banner-h')) > 0", 60).catch(() => {}); await sleep(6000);
 ok('バナーの場所が空く', await run("getComputedStyle(document.documentElement).getPropertyValue('--banner-h')").then((h) => parseFloat(h) > 0 && h)); shot('banner');
 await tap('#start'); await sleep(5000); shot('interstitial'); const ad = front(); ok('全画面広告が出る', ad.includes('AdActivity') && ad);
-// Capacitor 自身が出す記録（ページを読み込む前の準備、共有を選ばずに閉じた）は数えない
+// 電波がないあいだに広告を読めなかった記録と、Capacitor 自身が出す記録（ページを読み込む前の準備、共有を選ばずに閉じた）は数えない
 console.log('記録', [...new Set(errors)].join(' | '));
-for (let i = errors.length; i--;) if (errors[i].includes('injecting safe area CSS') || errors[i].includes('Share canceled')) errors.splice(i, 1);
+for (let i = errors.length; i--;) if (errors[i].includes('injecting safe area CSS') || /Share canceled|Internal error\.|Error making request|^Object$/.test(errors[i])) errors.splice(i, 1);
 ok('エラーなし', !errors.length || (console.log(errors.join('\n')), false));
 ws.close();
 // うまくいかなかったときは、端末側の記録も出す
