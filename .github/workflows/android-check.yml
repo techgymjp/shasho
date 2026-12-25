@@ -19,18 +19,27 @@ jobs:
           IMG='system-images;android-35;google_apis;x86_64'
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager emulator "$IMG" > /dev/null
+          # avdmanager と emulator で置き場所の既定が違うことがあるので、そろえる
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" shots
           echo no | avdmanager create avd -n phone -k "$IMG" -d pixel_6
-          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"; echo 'disk.dataPartition.size=3G' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > shots/emulator.log 2>&1 &
+          EMU=$!
+          for i in $(seq 100); do
+            kill -0 $EMU 2>/dev/null || { cat shots/emulator.log; exit 1; }
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && exit 0
+            sleep 3
+          done
+          tail -40 shots/emulator.log; exit 1
       - name: Play offline
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download android-latest -p shasho.apk
-          mkdir -p shots
           node scripts/app-check.mjs
       - if: always()
-        run: adb logcat -d > shots/logcat.txt; cp emulator.log shots/ || true
+        run: timeout 20 adb logcat -d > shots/logcat.txt || true
       - if: always()
         uses: actions/upload-artifact@v4
         with:
