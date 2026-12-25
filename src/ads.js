@@ -8,7 +8,7 @@ const UNITS = {
     rewarded: 'ca-app-pub-3940256099942544/5224354917',
   },
   // このゲームの広告ユニット。空の種類は、Google Play 用のビルドでも出さない
-  production: { banner: 'ca-app-pub-6411535997477460/7274994241', interstitial: 'ca-app-pub-6411535997477460/6891850867', rewarded: '' },
+  production: { banner: 'ca-app-pub-6411535997477460/7274994241', interstitial: 'ca-app-pub-6411535997477460/6891850867', rewarded: 'ca-app-pub-6411535997477460/2013773757' },
 };
 const RETRY_MS = 20000; // 読み込みに失敗したら少し待って再挑戦する
 const cap = window.Capacitor, AdMob = cap?.isNativePlatform?.() ? cap.Plugins?.AdMob : null;
