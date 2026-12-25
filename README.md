@@ -69,6 +69,8 @@ techgymjp/russell と同じ構成（Capacitor 8、パッケージ名 `jp.techgym
 
 3Dの描画に three.js（MIT、`vendor/three-LICENSE.txt`）を使用。
 
+ストアの掲載文と画像（20言語）は `docs/store/`。作り方と Play Console の質問への答えは `docs/store/listing.md`。
+
 ## ライセンス
 
 著作権はテックジム株式会社に帰属します。許可なく複製・改変・再配布、ウェブサイトやアプリとして公開・販売することはできません。テックジムの受講生が学習目的で使うことは許可します（商用利用は禁止）。くわしくは [LICENSE](LICENSE) を見てください。three.js と、人物の元データ（MakeHuman、CC0）は、それぞれのライセンスのままです。
