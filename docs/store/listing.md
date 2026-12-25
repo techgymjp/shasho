@@ -2,7 +2,7 @@
 
 パッケージ名：`jp.techgym.shasho`　分類：ゲーム（アーケード）　プライバシーポリシー：[日本語](https://techgym.jp/privacy-policy/)・[英語](https://techgym.jp/privacy-policy-en/)
 
-題名の商標は未確認です。公開の前に確かめてください。
+日本語の題名の商標は、J-PlatPat で該当なし（2026年12月、藤永さんが確認）。英語などほかの言語の題名は未確認です。
 
 登録と申請は techgymjp/play-publisher の Actions で行います（そちらの README を参照）。
 
