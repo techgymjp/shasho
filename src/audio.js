@@ -40,6 +40,16 @@ export async function loadAudio() {
   buf.buzz = make(0.62, (t) => { const on = t < 0.22 || (t > 0.32 && t < 0.6); return on ? Math.sign(sin(196, t)) * 0.1 + sin(392, t) * 0.12 : 0; });
   buf.call = make(0.5, (t) => (t < 0.16 || (t > 0.22 && t < 0.48) ? sin(2250 + 60 * sin(38, t), t) * 0.2 * Math.min(1, (t % 0.22) * 90) : 0));
   buf.thanks = make(0.8, (t) => (bell(587.3, t) + bell(880, t - 0.12)) * 0.3);
+  // 着いて止まる音と、あと一歩の顔の「ほわわ〜ん」
+  let l4 = 0;
+  buf.brake = make(2.1, (t) => { l4 += (noise() - l4) * 0.08; const k = Math.max(0, 1 - t / 2.05); return (l4 * 0.9 + sin(70 * k + 40, t) * 0.12 + sin(1500 + 60 * k, t) * 0.012) * Math.min(1, t * 6) * k ** 0.7; });
+  let ph = 0;
+  buf.miss = make(1.7, (t) => {
+    const n = t < 0.28 ? 0 : t < 0.56 ? 1 : 2, at = [0, 0.28, 0.56][n], f = [311, 277, 233][n] * (n === 2 ? 1 + 0.035 * Math.sin((t - at) * 34) - 0.1 * Math.max(0, t - 0.9) : 1), u = t - at;
+    ph += f / RATE; const w = Math.sin(6.28318 * ph) + 0.5 * Math.sin(12.566 * ph) + 0.33 * Math.sin(18.85 * ph);
+    return w * 0.15 * Math.min(1, u * 50) * (n < 2 ? Math.exp(-u * 4) : Math.min(1, (1.7 - t) * 2));
+  });
+  buf.win = make(1.6, (t) => [[0, 523.3], [0.13, 659.3], [0.26, 784], [0.42, 1046.5]].reduce((s, [a, f]) => s + bell(f, t - a), 0) * 0.24);
   let l3 = 0;
   buf.go = make(2, (t) => { l3 += (noise() - l3) * 0.05; const e = Math.min(1, t * 1.5, (2 - t) * 2); return (sin(58 + t * 26, t) * 0.35 + sin(116 + t * 52, t) * 0.14 + l3 * 0.9) * e; });
   try {

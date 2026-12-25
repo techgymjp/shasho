@@ -70,11 +70,12 @@ export class Round {
     this.waited = 0;
     this.done = '';            // depart=発車 / stopped=運転士が止めた / refused=待つべき人の前で閉めた
     this.culprit = -1;         // 失敗の原因になった人
+    this.almost = null;        // あと一歩で間に合わなかった人 { r, sec }
     this.planned = cfg.time.unlock - 0.7;
     this.t = -cfg.run.startDist / cfg.run.speedMin - 1;
     this.plan();
-    while (this.t < 0) this.move(DT);
-    this.t = 0;
+    // 電車が着くところから始める
+    while (this.t < -cfg.time.arrive) this.move(DT);
     this.events.length = 0;
     this.guests();
   }
@@ -219,6 +220,11 @@ export class Round {
           this.events.push({ type: 'contact', who: hit.type, id: hit.id });
         } else if (this.close >= 1) {
           this.door = 'closed';
+          for (const r of this.runners) {
+            if ((r.type !== 'steady' && r.type !== 'sprint') || r.state === 'in' || r.d < 0) continue;
+            const sec = r.d / Math.max(r.v, 1);
+            if (sec < Math.min(this.cfg.almost.under, this.almost?.sec ?? 99)) this.almost = { r, sec };
+          }
           this.events.push({ type: 'closed' });
           const w = this.waiting;
           if (w && this.closingAt - w.spawn > this.cfg.assist.grace) {

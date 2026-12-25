@@ -6,6 +6,7 @@ const mix = (a, b, k) => a + (b - a) * k;
 const SHIRT = [[.95, .95, .95], [.16, .24, .42], [.75, .22, .18], [.24, .42, .34], [.92, .74, .32], [.30, .31, .34], [.55, .70, .86], [.62, .44, .60]];
 const SUIT = [[1, 1, 1], [.62, .62, .66], [1.35, 1.28, 1.15], [.85, .95, 1.15], [.45, .45, .47]];
 const BAGS = [0x2a1a12, 0x6a3a1e, 0x141416, 0x7d1f1a, 0x24344a];
+import { Faces, LOOKS } from './faces.js';
 const CROWD = ['suit', 'tee', 'boss', 'lady', 'pony', 'vest', 'long'];
 export const SUN_DIR = new THREE.Vector3(0.8, 0.5, 0.22).normalize();
 
@@ -31,7 +32,7 @@ const slab = (w, h, d, r, bevel = 0.012) => {
 };
 
 export class People {
-  constructor(scene, light) { this.scene = scene; this.light = light; this.used = new Map(); this.free = {}; }
+  constructor(scene, light) { this.scene = scene; this.light = light; this.used = new Map(); this.free = {}; this.faces = new Faces(); this.tint = new THREE.Color(1, 1, 1); }
 
   build(buffer, textures, env) {
     const n = new Uint32Array(buffer, 0, 1)[0], head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), base = 4 + n;
@@ -95,6 +96,7 @@ export class People {
     const bag = new THREE.Mesh(this.bagGeo, this.bagMat[0]);
     const o = { id, k, root, b, B: Object.fromEntries(this.bones.map((n, i) => [n, b[i]])), near: mesh(k.near), far: mesh(k.far), mat, bag };
     this.scene.add(root, o.near, o.far, bag);
+    o.two = two; o.sk = sk;
     return o;
   }
 
@@ -113,7 +115,7 @@ export class People {
   }
   release(keep) {
     for (const [id, o] of this.used) if (!keep.has(id)) {
-      o.near.visible = o.far.visible = o.bag.visible = false;
+      o.near.visible = o.far.visible = o.bag.visible = false; if (o.bust) o.bust.visible = false;
       this.free[o.id].push(o); this.used.delete(id);
     }
   }
@@ -165,21 +167,58 @@ export class People {
     return hug;
   }
 
+  // 手を決まった場所へ届かせる（肩とひじの角度を逆算する）。to は足元を原点にした人の座標
+  aim(o, s, to, hint) {
+    const { B, root } = o, V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), J = o.k.J, i = s === 'L' ? 7 : 8;
+    const S = B['arm' + s].getWorldPosition(V()), T = root.localToWorld(V().set(...to)), a = J[i].distanceTo(J[i + 2]) * o.size, b = J[i + 2].distanceTo(J[i + 4]) * o.size;
+    const D = T.clone().sub(S), l = min(D.length(), (a + b) * 0.995), rq = root.getWorldQuaternion(Q());
+    D.normalize(); const c = (a * a + l * l - b * b) / (2 * a * l), H = V().set(...hint).applyQuaternion(rq); H.addScaledVector(D, -H.dot(D)).normalize();
+    const E = S.clone().addScaledVector(D, a * c).addScaledVector(H, a * Math.sqrt(max(0, 1 - c * c))), W = S.clone().addScaledVector(D, l);
+    const turn = (bone, from, to2, rest) => {
+      const q = Q().setFromUnitVectors(rest.clone().normalize().applyQuaternion(rq), to2.clone().sub(from).normalize()).multiply(rq);
+      bone.quaternion.copy(bone.parent.getWorldQuaternion(Q()).invert().multiply(q)); bone.updateMatrixWorld(true);
+    };
+    turn(B['arm' + s], S, E, J[i + 2].clone().sub(J[i])); turn(B['fore' + s], E, W, J[i + 4].clone().sub(J[i + 2]));
+  }
+  // 窓ごしの顔の場面。k は表情の進み具合
+  act(o, name, k, time) {
+    const L = LOOKS[name], B = o.B, h = L.head, y = o.k.J[4].y, e = 1 - (1 - k) ** 3;
+    B.neck.rotation.set(h[0] * 0.4 * e, h[1] * 0.4 * e, h[2] * 0.4 * e);
+    B.head.rotation.set(h[0] * 0.6 * e + (L.pant ? 0.03 * sin(time * 9) : 0), h[1] * 0.6 * e, h[2] * 0.6 * e);
+    if (L.pant) for (const s of ['clavL', 'clavR']) B[s].rotation.z = (s === 'clavL' ? 1 : -1) * (0.08 + 0.06 * sin(time * 9));
+    if (L.hands === '' && !L.pant) for (const s of ['clavL', 'clavR']) B[s].rotation.z = (s === 'clavL' ? -1 : 1) * 0.12 * e;
+    o.root.updateMatrixWorld(true);
+    const from = (s, to) => { const r = [s * 0.2, y - 0.62, 0.12]; return to.map((v, i) => mix(r[i], v, e)); };
+    const wrist = (s, x, yy, z) => { B['hand' + s].rotation.set(x * e, yy * e, z * e); B['hand' + s].updateMatrixWorld(true); };
+    if (L.hands === 'cheeks') for (const [s, g] of [['L', 1], ['R', -1]]) { this.aim(o, s, from(g, [g * 0.098, y - 0.1, 0.15]), [g * 0.4, -1, 0.2]); wrist(s, 0.1, 0, g * 0.2); }
+    if (L.hands === 'reach') { this.aim(o, 'R', from(-1, [-0.15, y - 0.1, 0.42]), [-0.6, -1, 0]); wrist('R', -0.9 + 0.12 * sin(time * 13), 0, 0); }
+    if (L.hands === 'nape') { this.aim(o, 'R', from(-1, [-0.13, y + 0.02, -0.03]), [-1, 0.1, 0.3]); wrist('R', 0, 0, -0.5); }
+    if (L.hands === 'wave') { this.aim(o, 'R', from(-1, [-0.19, y - 0.06, 0.14]), [-0.5, -1, -0.2]); wrist('R', 0, 1.4, 0.35 * sin(time * 10)); }
+  }
+
   update(list, time, tell, sunAt) {
+    this.faces.hide();
     const keep = new Set(); let n = 0;
     this.cane.visible = this.stroller.visible = false;
     this.m ??= new THREE.Matrix4(); const { v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion() } = this;
     Object.assign(this, { v1, v2, q1, q2 });
-    for (const { r, x, y, z, yaw, ph, dist } of list) {
+    for (const { r, x, y, z, yaw, ph, dist, act } of list) {
       keep.add(r.id);
       const o = this.get(r), hug = this.pose(o, r, ph, time, tell);
       o.root.position.set(x, y, z); o.root.rotation.y = yaw; o.root.scale.setScalar(o.size);
       o.root.updateMatrixWorld(true);
+      o.mat.color.copy(this.tint);
       const near = dist < (this.light ? 13 : 20);
-      o.near.visible = near; o.far.visible = !near;
+      o.near.visible = near; o.far.visible = !near; if (o.bust) o.bust.visible = false;
       o.mat.userData.u.uSun.value = sunAt(x, y); o.mat.userData.u.uDir.value.copy(this.sunView);
-      o.bag.visible = !!r.bag;
-      if (r.bag) {
+      if (act && this.faces.ready) {
+        if (!o.bust) { o.bust = new THREE.SkinnedMesh(o.k.bust, o.mat); o.bust.bind(o.sk, o.two); o.bust.frustumCulled = false; this.scene.add(o.bust); }
+        o.near.visible = o.far.visible = false; o.bust.visible = true;
+        this.act(o, act.name, act.k, time); this.faces.show(o, act.name, act.k, time);
+        this.eye = o.B.head.getWorldPosition(this.eye ?? new THREE.Vector3());
+      }
+      o.bag.visible = !!r.bag && !act;
+      if (o.bag.visible) {
         const h = o.B.handR;
         v1.set(-0.01, -0.085, 0.02).applyMatrix4(h.matrixWorld); v1.y -= 0.185; h.getWorldQuaternion(q1);
         q2.setFromAxisAngle(v2.set(0, 1, 0), yaw); q1.slerp(q2, 0.75); q1.multiply(this.side ??= new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), PI / 2));

@@ -32,9 +32,28 @@ h3{font-size:20px;margin-top:6px}
 .touch{display:none}
 @media(pointer:coarse){.touch{display:block}.mouse{display:none}}
 
-#result{align-items:center;text-align:center;justify-content:safe center;gap:16px}
-#rate{font-size:clamp(84px,27vw,128px);line-height:1;font-weight:900;color:var(--door);font-variant-numeric:tabular-nums}
-@media(min-width:500px){#rate{font-size:112px}}
+#result{align-items:center;text-align:center;gap:16px}
+#result>*{flex:none}
+#verdict{font-size:clamp(26px,8.4vw,36px);color:var(--door);text-wrap:balance}
+#result.lost #verdict{color:var(--ink)}
+#race{width:100%;max-width:320px;display:grid;gap:8px}
+#race div{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:10px;text-align:start}
+#race span{grid-column:1/3;font-size:14px;line-height:1.3}
+#race i{height:20px;border-radius:6px;background:#e3d9c4;overflow:hidden;display:block}
+#race u{display:block;height:100%;width:0;background:#8d8078;border-radius:6px;transition:width .9s .25s cubic-bezier(.2,.8,.3,1)}
+#race .me u{background:var(--door)}
+#race b{font-size:22px;line-height:1;width:102px;text-align:end;font-variant-numeric:tabular-nums}
+#race .me b{font-size:34px;color:var(--door)}
+#best{width:min(100%,max(210px,36vh),320px);position:relative}
+#best.none,#faces:empty{display:none}
+figcaption{margin-bottom:8px}
+#photo{position:static;width:100%;height:auto;aspect-ratio:1;border-radius:18px;border:6px solid var(--ink);background:#cfd8d8}
+#quote{margin:-26px -30px 0;position:relative;display:grid;justify-items:center;gap:6px}
+#quote b{border:3px solid var(--ink)}
+#quote b,#line b{background:var(--paper);border-radius:14px;padding:6px 16px;font-size:20px;line-height:1.3;font-weight:900}
+#quote span,#line span{background:var(--ink);color:#fff;border-radius:10px;padding:2px 12px;font-size:16px;line-height:1.5}
+#faces{display:flex;gap:8px;justify-content:center;max-width:320px;width:100%}
+#faces canvas{position:static;flex:0 1 72px;min-width:0;height:auto;aspect-ratio:1;border-radius:10px;border:3px solid var(--ink)}
 #marks,#pips{display:flex;gap:5px}
 #marks i,#pips i{width:14px;height:20px;border-radius:4px;background:#fff9;border:2px solid var(--ink)}
 #marks i{width:22px;height:30px}
@@ -76,3 +95,16 @@ dt{font-size:14px;line-height:1.3}dd{font-size:26px;font-weight:900;margin:0}
 @media(max-height:620px){#pad{height:80px}h1{padding:12px}}
 /* 声をかけるキー。マウスのある機器だけに出す */
 @media (hover:hover) and (pointer:fine){#call::after,[data-t=pair]::after{content:" [C]";white-space:nowrap}}
+/* 着いた駅の名前と、顔の場面のことば */
+#stop,#line,#total{display:none;pointer-events:none}
+[data-screen=play] #stop.on{display:grid}
+#stop{position:absolute;top:27%;inset-inline:22px;background:#fff;border-radius:14px;border-bottom:14px solid var(--door);padding:14px 16px 10px;text-align:center;animation:pop .22s ease-out}
+#stop small{font-size:15px;line-height:1.3}#stop b{font-size:clamp(26px,9vw,40px);line-height:1.25;font-weight:900;text-wrap:balance}
+[data-screen=play] #total.on{display:block}
+#total{background:var(--ink);color:#fff;border-radius:12px;padding:4px 10px;font-size:16px;line-height:1.4;margin-inline-start:auto;margin-inline-end:8px;font-variant-numeric:tabular-nums}
+#stage.shot #line{display:grid;justify-items:center;gap:8px}
+#line{position:absolute;inset:auto 14px max(28px,env(safe-area-inset-bottom));text-align:center;animation:pop .22s .5s ease-out backwards}
+#line b{font-size:24px;padding:10px 20px}#line span{font-size:20px}
+#stage.shot :is(#pad,#tip,#call,#clock){display:none}
+#stage.shot #toast{top:max(64px,calc(env(safe-area-inset-top) + 56px))}
+@media(prefers-reduced-motion:reduce){#stop,#line{animation:none}#race u{transition:none}}

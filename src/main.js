@@ -2,6 +2,7 @@ import { tuned, TUNABLES } from './config.js';
 import { Round, DT } from './sim.js';
 import { View } from './view.js';
 import * as audio from './audio.js';
+import { LOOK_NAMES } from './faces.js';
 import { LANGS, RTL, strings, pickLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +16,7 @@ const params = new URLSearchParams(location.search);
 
 let t = {}, cfg = tuned(), view = null, ready = false;
 let screen = 'title', round = null, index = 0, results = [], ended = 0, demo = null;
-let toastTimer = 0, loaded = 0;
+let toastTimer = 0, loaded = 0, faces = [], order = [], shot = null;
 
 // ---- 言語
 function setLang(id) {
@@ -39,16 +40,25 @@ function show(s) { screen = s; stage.dataset.screen = s; }
 // ---- 1回分の流れ
 function newGame() {
   audio.wake();
-  results = []; index = 0;
+  results = []; index = 0; faces = [];
+  // 同じ顔が続かないように、表情を並べ替えておく
+  order = LOOK_NAMES.map((n) => [Math.random(), n]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   show('play');
   nextRound();
 }
 function nextRound() {
   round = new Round(cfg, index, (Math.random() * 2 ** 32) >>> 0);
-  ended = 0;
-  view.phase.clear(); view.shift = 0;
+  ended = 0; shot = null;
+  view.act = null; view.setStation(index);
+  stage.classList.remove('shot');
+  view.phase.clear();
   audio.beep(false);
-  audio.startMelody();
+  audio.sfx('brake', 0.5);
+  opened = false;
+  const late = results.reduce((s, r) => s + r.late, 0);
+  $('total').textContent = `Σ +${late}`; $('total').classList.toggle('on', late > 0);
+  $('stop').children[0].textContent = `${t.line}  ${index + 1} / ${cfg.rounds}`; $('stop').children[1].textContent = t['st' + index];
+  $('stop').classList.add('on');
   const n = index + 1, f = cfg.flow;
   tip(n === 1 ? t.release : n === f.sprintFrom ? t.sprint : n === f.quitFrom ? t.quit : n === cfg.assist.rounds[0] ? t.assist : n === cfg.pair.rounds[0] ? t.pair : '');
   toast('');
@@ -83,7 +93,7 @@ function handle(ev) {
   if (ev.type === 'depart' || ev.type === 'stopped' || ev.type === 'refused') {
     const late = Math.floor(round.delay), ok = round.success;
     results.push({ ok, late, touch: round.contacts, waited: round.waited, score: round.points });
-    ended = 0.001; hold = ok ? 1.9 : 3;
+    ended = 0.001; hold = ok ? 1.9 : 3; $('stop').classList.remove('on');
     tip('');
     if (ev.type !== 'refused') audio.sfx('buzz', 0.6);
     if (ev.type === 'depart') {
@@ -98,26 +108,59 @@ function handle(ev) {
   }
 }
 
+// ---- あと一歩の顔。発車したあと、窓ごしに映す
+function startShot() {
+  const { r, sec } = round.almost, name = order[index % order.length], s = Math.max(0.1, sec).toFixed(1);
+  shot = { name, sec: +s, snapped: false };
+  view.act = { r, name, t: 0 };
+  hold = cfg.almost.show + 0.35;
+  stage.classList.add('shot');
+  $('line').children[0].textContent = t[name]; $('line').children[1].textContent = t.almost.replace('{n}', s);
+  $('line').style.animationName = 'none'; void $('line').offsetWidth; $('line').style.animationName = '';
+  setTimeout(() => audio.sfx('miss', 0.6), 350);
+}
+function drawFace(c, from) { const x = c.getContext('2d'); c.width = c.height = from.width; x.drawImage(from, 0, 0); }
+
+let win = false;
 function finish() {
   const n = Math.round((100 * results.filter((r) => r.ok).length) / results.length);
-  $('rate').textContent = n + '%';
+  win = n > cfg.machine;
+  $('verdict').textContent = win ? t.win : t.lose;
+  $('result').classList.toggle('lost', !win);
+  $('rate').textContent = n + '%'; $('itRate').textContent = cfg.machine + '%';
+  $('barMe').style.width = $('barIt').style.width = '0';
+  requestAnimationFrame(() => requestAnimationFrame(() => { $('barMe').style.width = n + '%'; $('barIt').style.width = cfg.machine + '%'; }));
+  // いちばん惜しかった人を大きく、ほかの人を小さく並べる
+  faces.sort((a, b) => a.sec - b.sec);
+  $('best').classList.toggle('none', !faces.length);
+  if (faces.length) {
+    drawFace($('photo'), faces[0].pic);
+    $('quote').children[0].textContent = t[faces[0].name]; $('quote').children[1].textContent = t.almost.replace('{n}', faces[0].sec.toFixed(1));
+  }
+  $('faces').replaceChildren(...faces.slice(1).map((f) => f.pic));
+  setTimeout(() => audio.sfx(win ? 'win' : 'late', 0.7), 250);
   $('marks').innerHTML = results.map((r) => `<i class="${r.ok ? 'ok' : 'ng'}"></i>`).join('');
   $('rDelay').textContent = results.reduce((s, r) => s + r.late, 0) + ({ ja: '秒', 'zh-Hant': '秒', ko: '초' }[document.documentElement.lang] ?? 's');
   $('rScore').textContent = results.reduce((s, r) => s + r.score, 0);
   $('rWait').textContent = results.reduce((s, r) => s + r.waited, 0);
   $('rTouch').textContent = results.reduce((s, r) => s + r.touch, 0);
   $('share').dataset.n = n;
-  toast('');
-  show('result');
+  // 押した瞬間に渡せるよう、画像は先に作っておく
+  photo = null; if (faces.length) card().then((b) => { photo = b; });
+  toast(''); stage.classList.remove('shot'); view.act = null; view.shutter = 0;
+  show('result'); $('result').scrollTop = 0;
 }
 
 // ---- 入力。画面のどこを押してもよい
-let pointer = null, hold = 1.9, lastHit = '';
+// 顔をひととおり見たあとは、押すと次の駅へ進める
+const skipShot = () => { if (!shot || !shot.snapped) return false; hold = 0; return true; };
+let opened = true, pointer = null, hold = 1.9, lastHit = '';
 const callOut = () => { if (screen === 'play') round.call(); };
 $('call').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); audio.wake(); callOut(); });
 stage.addEventListener('pointerdown', (e) => {
   if (screen !== 'play' || pointer !== null) return;
   e.preventDefault();
+  if (skipShot()) return;
   pointer = e.pointerId;
   audio.wake();
   round.press();
@@ -125,7 +168,7 @@ stage.addEventListener('pointerdown', (e) => {
 const up = (e) => { if (e.pointerId === pointer) { pointer = null; round?.release(); } };
 addEventListener('pointerup', up);
 addEventListener('pointercancel', up);
-addEventListener('keydown', (e) => { if (e.code === 'Space' && screen === 'play') { e.preventDefault(); if (!e.repeat) round.press(); } });
+addEventListener('keydown', (e) => { if (e.code === 'Space' && screen === 'play') { e.preventDefault(); if (!e.repeat && !skipShot()) round.press(); } });
 addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat) callOut(); });
 addEventListener('keyup', (e) => { if (e.code === 'Space' && screen === 'play') { e.preventDefault(); round?.release(); } });
 stage.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -135,11 +178,32 @@ $('again').onclick = newGame;
 $('home').onclick = () => show('title');
 $('toHow').onclick = () => { show('how'); $('how').scrollTop = 0; };
 $('backHow').onclick = () => show('title');
+// 結果を1枚の画像にする
+async function card() {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), W = 1080, H = 1350, F = getComputedStyle(document.body).fontFamily;
+  c.width = W; c.height = H;
+  const text = (s, y, size, color, max = W - 100) => { do x.font = `900 ${size}px ${F}`; while (x.measureText(s).width > max && (size -= 2) > 12); x.fillStyle = color; x.fillText(s, W / 2, y); };
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = document.documentElement.dir;
+  x.fillStyle = '#f6efe0'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#f0563f'; x.fillRect(0, 0, W, 150); x.fillStyle = '#2a2024'; x.fillRect(0, 150, W, 12);
+  text(document.title, 78, 72, '#fff');
+  const S = 800, X = (W - S) / 2, Y = 200;
+  x.fillStyle = '#2a2024'; x.beginPath(); x.roundRect(X - 12, Y - 12, S + 24, S + 24, 40); x.fill();
+  x.save(); x.beginPath(); x.roundRect(X, Y, S, S, 30); x.clip(); x.drawImage(faces[0].pic, X, Y, S, S); x.restore();
+  const q = t[faces[0].name]; x.font = `900 52px ${F}`; const w = Math.min(S - 40, x.measureText(q).width + 80);
+  x.fillStyle = '#f6efe0'; x.beginPath(); x.roundRect((W - w) / 2, Y + S - 50, w, 92, 28); x.fill(); text(q, Y + S - 3, 52, '#2a2024', w - 40);
+  text(win ? t.win : t.lose, 1115, 72, win ? '#f0563f' : '#2a2024');
+  text(`${t.you} ${$('share').dataset.n}%  /  ${t.machine} ${cfg.machine}%`, 1205, 42, '#2a2024');
+  text(location.host + location.pathname, 1280, 34, '#6b5f58');
+  return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+}
+let photo = null;
 $('share').onclick = async () => {
-  const text = `${document.title}\n${t.shareText.replace('{n}', $('share').dataset.n)}\n${results.map((r) => (r.ok ? '🟩' : '⬛')).join('')}`;
+  const text = `${document.title}\n${win ? t.win : t.lose} ${t.you} ${$('share').dataset.n}% / ${t.machine} ${cfg.machine}%\n${results.map((r) => (r.ok ? '🟩' : '⬛')).join('')}`;
   const url = location.origin + location.pathname;
   if (navigator.share) {
-    try { await navigator.share({ text, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    const files = photo ? [new File([photo], 'shasho.jpg', { type: 'image/jpeg' })] : null;
+    try { await navigator.share(files && navigator.canShare?.({ files }) ? { files, text: `${text}\n${url}` } : { text, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); } catch {
     const a = document.createElement('textarea');
@@ -155,7 +219,7 @@ const put = (k, v, fn) => { if (seen[k] !== v) { seen[k] = v; fn(v); } };
 function hud() {
   const late = round.delay;
   put('late', late > 0, (v) => $('clock').classList.toggle('late', v));
-  put('time', late > 0 ? '+' + Math.floor(late) : String(Math.ceil(cfg.time.onTime - round.t + round.frozen)), (v) => { $('time').textContent = v; });
+  put('time', late > 0 ? '+' + Math.floor(late) : String(Math.min(cfg.time.onTime, Math.ceil(cfg.time.onTime - round.t + round.frozen))), (v) => { $('time').textContent = v; });
   put('pause', !!round.waiting && round.door !== 'closed' && round.t > round.waiting.spawn, (v) => $('clock').classList.toggle('pause', v));
   put('call', !!round.pair && !round.done && !round.locked, (v) => { $('call').hidden = !v; });
   put('signal', round.door === 'closed' && !round.done, (v) => $('pad').classList.toggle('signal', v));
@@ -169,7 +233,7 @@ function hud() {
 
 // ---- 毎コマ
 let last = 0, acc = 0, slow = 0, frames = 0, skip = false;
-const newDemo = () => { demo = new Round(cfg, 6, 11); view.phase.clear(); view.shift = 0; };
+const newDemo = () => { demo = new Round(cfg, 4, 11); while (demo.t < 0) demo.step(DT); view.phase.clear(); view.shift = view.shutter = 0; view.setStation(3); };
 function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000;
@@ -194,15 +258,26 @@ function frame(now) {
     round.step(DT); acc -= DT;
     while (round.events.length) handle(round.events.shift());
   }
+  // 着くところ：ゆっくり止まって、ドアが開く
+  if (!round.done) {
+    const k = Math.min(1, Math.max(0, -round.t - 0.5) / (cfg.time.arrive - 0.5));
+    view.shift = -2.6 * k * k; view.shutter = Math.min(1, Math.max(0, (-round.t - 0.05) / 0.4));
+    if (!opened && round.t > -0.45) { opened = true; audio.sfx('open', 0.8); $('stop').classList.remove('on'); }
+    if (round.t >= 0 && !round.sang) { round.sang = true; audio.startMelody(); }
+  }
   if (ended) {
     ended += dt;
-    if (round.done === 'depart') view.shift = 0.5 * 1.1 * Math.max(0, ended - 0.7) ** 2 * (ended < 2 ? 1 : 0) || view.shift;
+    if (round.done === 'depart') {
+      if (!shot && ended > 0.35 && round.almost && view.people.faces.ready) startShot();
+      view.shift = 0.55 * Math.max(0, ended - (shot ? 2.45 : 0.7)) ** 2;
+    }
     if (ended > hold) {
       if (++index >= cfg.rounds) { demo = null; finish(); return; }
       nextRound();
     }
   }
-  view.draw(round, dt, audio.step, cfg.look.tell);
+  view.draw(round, dt, shot ? null : audio.step, cfg.look.tell);
+  if (shot && !shot.snapped && view.act?.t > 1.75) { shot.snapped = true; faces.push({ ...shot, pic: view.snap() }); }
   hud();
 }
 document.addEventListener('visibilitychange', () => {
@@ -239,10 +314,11 @@ if (params.has('tune')) {
   }
   newDemo();
   for (let i = 0; i < 3; i++) view.draw(demo, 0.016, null);
+  view.loadFaces().catch((e) => console.warn(e));
   ready = true;
   $('start').disabled = false;
   $('start').textContent = t.start;
   last = performance.now();
   requestAnimationFrame(frame);
 })();
-if (params.has('test')) window.__game = { get round() { return round; }, get view() { return view; }, get screen() { return screen; }, get results() { return results; }, jump(i) { while (results.length < i) results.push({ ok: true, late: 0, touch: 0, waited: 0, score: 100 }); index = i; nextRound(); } };
+if (params.has('test')) window.__game = { get round() { return round; }, get demo() { return demo; }, get view() { return view; }, get screen() { return screen; }, get results() { return results; }, get faces() { return faces; }, card, jump(i) { while (results.length < i) results.push({ ok: true, late: 0, touch: 0, waited: 0, score: 100 }); index = i; nextRound(); } };

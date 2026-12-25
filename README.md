@@ -1,6 +1,6 @@
 # 駆け込み乗車お断り
 
-走ってくる人の切れ目を読んで、誰にも触れずに電車のドアを閉める3Dゲーム（段階2までの試作）。
+走ってくる人の切れ目を読んで、誰にも触れずに電車のドアを閉める3Dゲーム（段階3までの試作）。架空の「のんびり線」6駅を回り、2022年の実験での機械の成功率75%と競う。
 
 公開先：https://techgymjp.github.io/shasho/ （`main` をそのまま配信。組み立て作業は不要）
 
@@ -10,8 +10,9 @@
 | `src/sim.js` | 人の動き、ドア、当たり判定 |
 | `src/view.js` | ホームと電車の表示、カメラ |
 | `src/people.js` | 人の表示と、関節の動かし方（癖の見た目もここ） |
+| `src/faces.js` | 「あと一歩の顔」。表情の種類と大きさ |
 | `src/audio.js` | 音（すべて自作の合成音） |
-| `src/i18n.js`、`src/i18n2.js` | 20言語の文 |
+| `src/i18n.js`、`src/i18n2.js`、`src/i18n3.js` | 20言語の文 |
 | `assets/` | 形、画像、焼き込みの光（`tools/assets` で作ったもの） |
 | `src/main.js` | 画面の切りかえと操作 |
 | `tools/bots.mjs` | 自動プレイで難しさを測る |
@@ -26,6 +27,7 @@
 - 人の体、服、髪は [MakeHuman](http://www.makehumancommunity.org) の CC0（自由に使える）データから組み立てた。データは npm の `ara3d-data` 0系の `assets` を使い、ロゴやブランドの柄は消してある
   1. `python3 tools/assets/people.py <ara3d-dataのassets> <作業フォルダ>`
   2. `node tools/assets/simplify.mjs <作業フォルダ> assets`（`meshoptimizer` が要る）
+  3. `python3 tools/assets/faces.py <ara3d-dataのassets> <作業フォルダ> assets`（顔の場面用の細かい頭と表情）
 - 必要なPythonの部品：`numpy pillow embreex`
 
 3Dの描画に three.js（MIT、`vendor/three-LICENSE.txt`）を使用。

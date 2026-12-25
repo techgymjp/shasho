@@ -82,6 +82,7 @@ for i in range(DOORS):
         for s in (z, z - L): tube((x, 0, s), (x, 2.33, s), .017, 'steel', 6)
     tube((-2.25, 1.95, z), (-2.25, 1.95, z - L), .014, 'steel', 6)
     for k in range(6): zz = z - .3 - k * .7; box(-2.265, -2.235, 1.7, 1.95, zz - .012, zz + .012, 'panel'); box(-2.262, -2.238, 1.58, 1.7, zz - .055, zz + .055, 'panel')
+TRAIN = len(Q)  # ここまでが電車。発車のとき、まとめて動かす
 # ---- 線路とホーム
 quad((-6, -1.15, 3), (6.1, 0, 0), (0, 0, -63), 'ballast'); quad((.12, -1.15, 3), (0, 0, -63), (0, 1.1, 0), 'concrete')
 quad((.12, -.06, 3), (0, 0, -63), (0, .06, 0), 'edge')
@@ -249,8 +250,8 @@ for i in range(len(Q)):
 MAXE = 9.; Image.fromarray((np.clip(lm / MAXE, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(OUT + 'light.jpg', quality=92, subsampling=0)
 # ---- 書き出し
 head, chunks, at = dict(light=MAXE, mats=[], glass=GLASS), [], 0
-for m in MAT:
-    ids = [i for i, q in enumerate(Q) if q[4] == m]
+for m, tr in [(m, tr) for m in MAT for tr in (0, 1)]:
+    ids = [i for i, q in enumerate(Q) if q[4] == m and (i < TRAIN) == bool(tr)]
     if not ids: continue
     pos, nr, uv, uv2 = [], [], [], []
     for i in ids:
@@ -261,7 +262,7 @@ for m in MAT:
             ax = int(np.argmax(abs(n))); hz = [(2, 1), (0, 2), (0, 1)][ax]; uv += [(q[hz[0]] / tile, q[hz[1]] / tile) for q in pos[-4:]]
         c = [(.5, .5), (gw[i] - .5, .5), (gw[i] - .5, gh[i] - .5), (.5, gh[i] - .5)]
         uv2 += [((px[i] + (b if rotq[i] else a)) / LM, (py[i] + (a if rotq[i] else b)) / LH) for a, b in c]
-    arr = [np.array(pos, '<f4'), np.array(uv, '<f4'), np.array(uv2, '<f4'), np.array(nr, '<f4')]; rec = dict(name=m, n=len(ids) * 4, at=at)
+    arr = [np.array(pos, '<f4'), np.array(uv, '<f4'), np.array(uv2, '<f4'), np.array(nr, '<f4')]; rec = dict(name=m, train=tr, n=len(ids) * 4, at=at)
     for a_ in arr: b_ = a_.tobytes(); chunks.append(b_); at += len(b_)
     head['mats'].append(rec)
 j = json.dumps(head).encode(); j += b' ' * (-len(j) % 4); open(OUT + 'station.bin', 'wb').write(struct.pack('<I', len(j)) + j + b''.join(chunks)); print('完了', at // 1024, 'KB')

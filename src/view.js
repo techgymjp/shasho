@@ -9,6 +9,12 @@ const LOOK = {
   paint: [0.5, 0], stair: [0.75, 0], lino: [0.45, 0], seat: [0.95, 0], ballast: [0.95, 0, 1], city: [0.9, 0], signs: [0.4, 0],
   coral: [0.35, 0, 0, 0xc93a22], teal: [0.35, 0, 0, 0x0f5058], rubber: [0.8, 0, 0, 0x16171a], dark: [0.5, 0, 0, 0x2a2e31], panel: [0.6, 0, 0, 0xe6e2d6], orange: [0.45, 0, 0, 0xd9731a],
 };
+const HERO_Z = DOOR_Z - W / 4, lerp = (a, b, k) => a + (b - a) * k;
+// 駅ごとの [空の色, 光の色, 明るさ]。夜明けから昼前まで
+const HOURS = [
+  [[1.05, 0.6, 0.66], [0.86, 0.8, 1.06], 0.8], [[1.7, 1.0, 0.66], [1.14, 0.94, 0.78], 0.92], [[1.9, 1.5, 1.15], [1.08, 0.98, 0.88], 1],
+  [[2.1, 2.1, 2.1], [1, 1, 1], 1], [[2.0, 2.15, 2.3], [0.98, 1, 1.03], 1.05], [[1.5, 1.95, 2.5], [1, 1.01, 1.02], 1.12],
+];
 const PEOPLE = ['suit', 'boss', 'tee', 'vest', 'lady', 'pony', 'long', 'elder'];
 const url = (f) => new URL('../assets/' + f, import.meta.url).href;
 
@@ -23,7 +29,7 @@ export class View {
     this.scene.fog = new THREE.Fog(0xc3d3dc, 30, 150);
     this.cam = new THREE.PerspectiveCamera(70, 1, 0.1, 220);
     this.people = new People(this.scene, light);
-    this.shift = 0; this.time = 0; this.phase = new Map();
+    this.shift = 0; this.time = 0; this.act = null; this.shutter = 0; this.expo = 1.12; this.phase = new Map();
     this.path = this.curve([[-1.9, 0, DOOR_Z + 0.2], [0, 0, DOOR_Z], [1.25, 0, DOOR_Z - 0.9], [2.35, 0, DOOR_Z - 4.4], [3.1, 0, -20], [3.4, 0, -27.9], [3.4, 3.78, -34.3], [3.4, 3.78, -40]]);
     this.lift = this.curve([[-1.9, 0, DOOR_Z + 0.5], [0, 0, DOOR_Z + 0.3], [1.3, 0, DOOR_Z - 0.2], [2.9, 0, DOOR_Z - 2.6], [4.6, 0, -13.2], [5.25, 0, -16.6], [5.25, 0, -18.4]]);
   }
@@ -44,6 +50,7 @@ export class View {
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = light ? 4 : 8;
       return t;
     }));
+    this.tex = tex;
     const bin = (f) => step(fetch(url(f)).then((r) => { if (!r.ok) throw new Error(f); return r.arrayBuffer(); }));
     const names = Object.keys(LOOK).filter((k) => !LOOK[k][3]), bumps = names.filter((k) => LOOK[k][2] && !(light && ['ballast', 'concrete', 'deck'].includes(k)));
     const total = names.length + bumps.length + PEOPLE.length + 3;
@@ -70,8 +77,8 @@ export class View {
 
   station(buffer, lm, maps, normals) {
     const n = new Uint32Array(buffer, 0, 1)[0], head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), base = 4 + n;
-    this.lit = [];
-    for (const { name, n: count, at } of head.mats) {
+    this.lit = []; this.train = new THREE.Group(); this.scene.add(this.train);
+    for (const { name, train, n: count, at } of head.mats) {
       const g = new THREE.BufferGeometry(); let o = base + at;
       for (const [k, s] of [['position', 3], ['uv', 2], ['uv1', 2], ['normal', 3]]) { g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(buffer, o, count * s), s)); o += count * s * 4; }
       const idx = new Uint16Array((count / 4) * 6);
@@ -89,8 +96,8 @@ export class View {
         };
         this.lit.push(m);
       }
-      const mesh = new THREE.Mesh(g, m); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false;
-      this.scene.add(mesh);
+      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false;
+      (train ? this.train : this.scene).add(mesh);
     }
     // 空
     const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
@@ -104,18 +111,18 @@ export class View {
 
   doors() {
     const L = (o) => new THREE.MeshStandardMaterial({ envMap: this.env, ...o });
-    const glass = L({ color: 0x1b2a2e, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.42, envMapIntensity: 1.3 });
+    const glass = this.glass = L({ color: 0x1b2a2e, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.42, envMapIntensity: 1.3 });
     // 窓ガラス
     const p = [], idx = [];
     this.windows.forEach(([a, b], i) => { p.push(-0.035, 0.92, a, -0.035, 0.92, b, -0.035, 1.86, b, -0.035, 1.86, a); idx.push(...[0, 1, 2, 0, 2, 3].map((k) => k + i * 4)); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals();
-    this.scene.add(new THREE.Mesh(g, glass));
+    this.train.add(new THREE.Mesh(g, glass));
     // 角の丸い窓のついたドア
     const s = rounded(W / 2, H, 0.012); s.holes.push(rounded(0.52, 0.92, 0.09)); s.holes[0] = new THREE.Path(rounded(0.52, 0.92, 0.09).getPoints(5).map((v) => v.setY(v.y + 0.38)));
     const turn = (q) => q.rotateY(Math.PI / 2);
     const leaf = turn(new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1 }));
     const rim = rounded(0.55, 0.95, 0.1); rim.holes.push(new THREE.Path(rounded(0.49, 0.89, 0.08).getPoints(5)));
-    const inst = (q, m) => { const i = new THREE.InstancedMesh(q, m, DOORS * 2); i.frustumCulled = false; this.scene.add(i); return i; };
+    const inst = (q, m) => { const i = new THREE.InstancedMesh(q, m, DOORS * 2); i.frustumCulled = false; this.train.add(i); return i; };
     this.leaf = [
       [inst(leaf, L({ color: 0xc93a22, roughness: 0.3, envMapIntensity: 1.1 })), 0],
       [inst(turn(new THREE.ShapeGeometry(rounded(0.52, 0.92, 0.09))).translate(0.02, 0.38, 0), glass), 0],
@@ -127,7 +134,7 @@ export class View {
     this.lamp.position.set(0.03, 2.21, DOOR_Z);
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff3018, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false }));
     this.ring.renderOrder = 2; this.ring.visible = false;
-    this.scene.add(this.lamp, this.ring);
+    this.train.add(this.lamp); this.scene.add(this.ring);
     this.lastClose = -1;
   }
 
@@ -147,6 +154,15 @@ export class View {
     return out;
   }
 
+  // 今映っている顔を、正方形に切り取る。描いた直後に呼ぶ
+  snap() {
+    const c = document.createElement('canvas'), s = this.r.domElement, w = s.width; c.width = c.height = Math.min(600, w);
+    const p = this.people.eye.clone(); p.y += 0.035; p.project(this.shot);
+    const y = ((1 - p.y) / 2) * s.height, side = w * 0.94;
+    c.getContext('2d').drawImage(s, (w - side) / 2, Math.max(0, y - side * 0.42), side, side, 0, 0, c.width, c.width);
+    return c;
+  }
+
   size(w, h) {
     this.w = w; this.h = h;
     this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false);
@@ -162,14 +178,28 @@ export class View {
     this.size(this.w, this.h);
   }
 
+  // 裏で読み込む、顔の場面の素材
+  loadFaces() { return this.people.faces.load(url, this.tex, this.people).then(() => { this.people.faces.head.visible = this.people.faces.bits.visible = this.people.faces.drop.visible = true; this.r.compile(this.scene, this.cam); this.people.faces.hide(); [this.people.faces.head, this.people.faces.bits].forEach((m) => this.r.initTexture(m.material.map)); }); }
+  // 駅ごとの空と光の色。朝が進んでいく
+  setStation(i) {
+    const [sky, tint, light] = HOURS[Math.min(i, HOURS.length - 1)];
+    this.sky.material.color.setRGB(...sky); this.scene.fog.color.setRGB(0.55, 0.66, 0.73).multiply(this.sky.material.color).multiplyScalar(0.5);
+    for (const m of this.lit) { this.people.tint.setRGB(...tint); m.color.copy(m.userData.base ??= m.color.clone()).multiply(this.people.tint); }
+    this.people.tint.setRGB(...tint); this.expo = 1.12 * light;
+  }
+
   draw(round, dt, onStep, tell = 1) {
     this.time += dt;
+    this.train.position.z = -this.shift;
+    const act = this.act && this.people.faces.ready ? this.act : null;
+    if (act) act.t += dt;
     const sway = Math.sin(this.time * 0.7) * 0.012, list = [];
     this.cam.position.set(2.62 + sway, 2.6, -this.shift);
     this.cam.lookAt(1.2 + sway, 0.95, -7 - this.shift);
     this.cam.updateMatrixWorld();
     this.people.sunView = (this.sv ??= new THREE.Vector3()).copy(SUN_DIR).transformDirection(this.cam.matrixWorldInverse);
     this.ring.visible = false;
+    let hero = null;
     for (const r of round.runners) {
       if (r.d > 34 || list.length >= 28) continue;
       const p = this.place(r, { r });
@@ -181,18 +211,35 @@ export class View {
       if (r.bump) p.x += Math.sin(r.bump * Math.PI) * 0.4;
       if (r.id === round.culprit && r.state !== 'in') { this.ring.visible = true; this.ring.position.set(p.x, p.y + 0.03, p.z); this.ring.scale.setScalar(1 + 0.08 * Math.sin(this.time * 9)); }
       p.ph = ph; p.dist = Math.hypot(p.x - 2.62, p.z + this.shift);
+      if (r.d < 0) p.z -= this.shift;   // 乗った人は、電車といっしょに動く
+      if (act && r === act.r) { hero = p; continue; }
+      if (act && (p.x < 0.2 || (p.x < 4.4 && Math.abs(p.z - HERO_Z) < 1.1))) continue;   // 顔の手前と、すぐ後ろを空ける
       list.push(p);
     }
+    if (act && !hero) hero = { r: act.r, ph: 0 };
+    if (hero) {
+      // 黄色い線の外に立つ人を、閉まったドアの窓ごしに映す
+      const e = (k) => k * k * (3 - 2 * k), go = e(Math.min(1, act.t / 1.7));
+      Object.assign(hero, { x: 1.32, y: 0, z: HERO_Z, yaw: -Math.PI / 2, dist: 0, act: { name: act.name, k: Math.min(1, Math.max(0, act.t - 0.25) / 0.35) } });
+      list.push(hero);
+      const c = (this.shot ??= new THREE.PerspectiveCamera(30, 1, 0.1, 220));
+      c.aspect = this.w / this.h;
+      const wide = lerp(0.6, 0.24, go) / 2 / 2;                     // 窓の位置で見える幅から、画角を決める
+      c.fov = (2 * Math.atan(wide / c.aspect) * 180) / Math.PI;
+      c.position.set(-2, 1.56, HERO_Z - this.shift); c.updateProjectionMatrix();
+    }
+    this.glass.opacity = hero ? 0.12 : 0.42; this.r.toneMappingExposure = this.expo * (hero ? 1.3 : 1);
     if (this.phase.size > 150) for (const id of this.phase.keys()) if (!round.runners.some((r) => r.id === id)) this.phase.delete(id);
     this.people.update(list, this.time, tell, (x, y) => (y > 0.3 || x < 0.1 ? 0 : Math.max(0.12, Math.min(1, (x - 1.2) / 1.6))));
 
-    if (round.close !== this.lastClose) {
-      this.lastClose = round.close;
+    const close = Math.max(round.close, this.shutter);
+    if (close !== this.lastClose) {
+      this.lastClose = close;
       const m = (this.m4 ??= new THREE.Matrix4());
       for (const [mesh, off] of this.leaf) {
         for (let i = 0; i < DOORS; i++) for (const s of [0, 1]) {
           const side = s ? 1 : -1;
-          mesh.setMatrixAt(i * 2 + s, m.makeTranslation(0.016, H / 2, DOOR_Z - i * PITCH + side * (W / 4 + 0.88 * (1 - round.close) * (W / 1.8) - off)));
+          mesh.setMatrixAt(i * 2 + s, m.makeTranslation(0.016, H / 2, DOOR_Z - i * PITCH + side * (W / 4 + 0.88 * (1 - close) * (W / 1.8) - off)));
         }
         mesh.instanceMatrix.needsUpdate = true;
       }
@@ -200,6 +247,10 @@ export class View {
     const busy = round.door === 'closing' || round.door === 'opening', blink = Math.floor(this.time * 7) % 2;
     this.lamp.material.color.setRGB(...(busy ? (blink ? [6, 1.4, 0.3] : [0.6, 0.08, 0.04]) : round.door === 'closed' ? [0.06, 0.05, 0.05] : [3.5, 0.35, 0.15]));
     this.sky.position.z = -this.shift;
-    this.r.render(this.scene, this.cam);
+    if (hero) {
+      const y = this.people.eye.y + 0.02;
+      this.shot.lookAt(1.32, lerp(1.42, y, 0.85), HERO_Z - this.shift);
+      this.r.render(this.scene, this.shot);
+    } else this.r.render(this.scene, this.cam);
   }
 }

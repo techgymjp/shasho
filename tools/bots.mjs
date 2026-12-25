@@ -55,18 +55,20 @@ function plan(R, s, reads, bail, care = true) {
 
 const N = 300;
 function measure(bot) {
-  const rate = [], tot = { ok: 0, hit: 0, t: 0, onTime: 0, stop: 0, ref: 0, pt: 0 };
+  const byGame = Array(N).fill(0), rate = [], tot = { face: 0, ok: 0, hit: 0, t: 0, onTime: 0, stop: 0, ref: 0, pt: 0 };
   for (let i = 0; i < CONFIG.rounds; i++) {
     let ok = 0;
     for (let g = 0; g < N; g++) {
       const R = new Round(CONFIG, i, 1000 * g + i), s = { c: 0, rand: rng(g * 7 + i) };
       while (!R.done && R.t < 60) { if (!R.locked) bot(R, s); R.step(DT); }
-      ok += R.success; tot.stop += R.done === 'stopped'; tot.ref += R.done === 'refused'; tot.pt += R.points; tot.hit += R.contacts > 0; tot.t += R.t; tot.onTime += R.success && R.delay < 1;
+      ok += R.success; byGame[g] += R.success; tot.face += R.done === 'depart' && !!R.almost; tot.stop += R.done === 'stopped'; tot.ref += R.done === 'refused'; tot.pt += R.points; tot.hit += R.contacts > 0; tot.t += R.t; tot.onTime += R.success && R.delay < 1;
     }
     rate.push(Math.round((100 * ok) / N)); tot.ok += ok;
   }
   const M = N * CONFIG.rounds, p = (x) => Math.round((100 * x) / M);
-  return `  成功率 ${p(tot.ok)}%  定時 ${p(tot.onTime)}%  接触あり ${p(tot.hit)}%  合図で失敗 ${p(tot.stop)}%  待たず ${p(tot.ref)}%  得点 ${Math.round(tot.pt / N)}  1回 ${(tot.t / M).toFixed(1)}秒  回ごと ${rate.join(' ')}`;
+  // 6駅のうち5駅以上（75%より上）成功した割合
+  let win = 0; for (const n of byGame) win += (100 * n) / CONFIG.rounds > CONFIG.machine;
+  return `  機械に勝つ ${Math.round((100 * win) / N)}%  あと一歩の顔 ${p(tot.face)}%  成功率 ${p(tot.ok)}%  定時 ${p(tot.onTime)}%  接触あり ${p(tot.hit)}%  合図で失敗 ${p(tot.stop)}%  待たず ${p(tot.ref)}%  得点 ${Math.round(tot.pt / N)}  1回 ${(tot.t / M).toFixed(1)}秒  回ごと ${rate.join(' ')}`;
 }
 if (isMainThread) {
   for (const name of Object.keys(bots)) {
