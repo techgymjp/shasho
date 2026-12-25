@@ -1,0 +1,69 @@
+Kapılar Kapanıyor: Tren Oyunu
+
+3D tren ve metro oyunu: Kondüktör ol, yoğun saatte kapıları zamanında kapat
+
+Kalkış melodisi bitti. Merdivenden hâlâ koşanlar var. Kapıları ne zaman kapatacaksın?
+Kapılar Kapanıyor!, tren kondüktörü olduğun bir 3D oyun. Koşanların arasındaki boşluğu yakala, kimseye değmeden kapıları kapat ve treni vaktinde kaldır.
+
+■ Tek parmakla oynanır
+• Ekrana basılı tut, kapılar yaklaşık bir saniyede kapanır
+• Kapanmadan bırakırsan yeniden açılır: güvenli ama 3 saniye gecikme
+• Kapandıktan sonra bir kez daha basıp kalkış işareti ver
+Kapı birine değerse yeniden açılır ve 10 saniye kaybedersin. Gecikme 10 saniyeden azsa istasyon başarılıdır.
+
+■ Herkes farklı koşar
+• Çantasını göğsüne bastıran birden hızlanır
+• Kollarını daha az sallayan vazgeçer ve yürümeye başlar
+Yalnız mesafeye bakarsan aldanırsın. İşaretleri öğrenince doğru anı görürsün.
+
+■ Beklemek de işin parçası
+Bastonlu biri ya da bebek arabalı biri gelirse bekle. Gecikme sayılmaz, puan kazandırır. Vedalaşamayan iki kişi görürsen onlara seslen.
+
+■ İki hat
+• Telaşsız Hat: temelleri öğreten altı istasyon
+• Sabah Kalabalığı: üç merdiven, alt geçitten de gelenler ve kalabalık altı istasyon
+
+■ Günün yüzü
+Treni kıl payı kaçıranlar pencereden yüzlerini gösterir: şaşkın, gururlu ya da gülümseyen. En yakını sonuç ekranında kalır.
+
+■ Makineyi yen
+2022’deki bir deneyde kapı kapatan makine %75 başarılı oldu. Altı istasyonun beşinde başarırsan sen kazanırsın. Sonucunu paylaş.
+
+■ Oynaması kolay
+• Bir oyun birkaç dakika, dikey ekran, tek el
+• İnternetsiz çalışır (reklamlar için bağlantı gerekir)
+• Giriş yok, 20 dil
+• İstediğin an duraklat
+
+■ Yaşayan bir istasyon
+Hat boyunca ilerledikçe ışık şafaktan öğleye doğru değişir. Ofis çalışanları, öğrenciler ve alışverişten dönenler gerçekçi bir 3D peronda koşar. Herkesin ayak sesi farklıdır, kalabalık arttıkça uğultu da büyür. Her hattın kendi kalkış melodisi vardır.
+
+■ Farklı bir tren oyunu
+Çoğu tren oyununda lokomotifi sürer ya da demir yolu kurarsın. Burada peronda çalışırsın: Bu, işin en gergin saniyesini, yoğun saatte metro kapılarını kapatma anını alan küçük bir kondüktör simülasyonu. Zor göstergeler yok; yalnızca refleks, gözlem ve soğukkanlılık var.
+
+■ İpuçları
+• Melodi çalarken merdivenin en üstüne kadar bak
+• Şu an önde olana değil, bir saniye sonra kapıya varacak kişiye bak
+• Kararsızsan bırak: 3 saniye, 10 saniyeden iyidir
+• Herkes kapılardan uzaklaşınca işaret ver
+• Kalabalık saatte ilk boşluğu kaçırmaktan korkma
+
+■ Kimler sever
+• Tren, metro, banliyö treni, demir yolu ve istasyon meraklıları
+• Her gün işe ya da okula toplu taşımayla gidenler
+• Kısa molalar için tek parmakla oynanan basit bir oyun arayanlar
+• Refleks, zamanlama ve hızlı karar oyunlarını sevenler
+
+■ Sorular
+S: Birinin canı yanıyor mu?
+C: Hayır. Birine değen kapı hemen yeniden açılır.
+S: İnternetsiz, metroda ya da yolculukta oynanır mı?
+C: Evet. Oyunun tamamı uygulamanın içindedir.
+S: Eski telefonda çalışır mı?
+C: Görüntü kalitesi cihaza göre kendiliğinden ayarlanır, ses de kapatılabilir.
+
+■ Reklamlar hakkında
+Başlık ve sonuç gibi ekranlarda ve ekranlar arasında çıkar. Kapıları kullanırken çıkmaz. Başarısız istasyonu video izleyerek yeniden oynayabilirsin, oyun başına en çok 3 kez. Karar senin.
+
+Hatlar, istasyonlar ve trenler kurgudur. Gerçek istasyonda kapılara koşma.
+Kaçırdıysan lütfen sonraki treni bekle.
