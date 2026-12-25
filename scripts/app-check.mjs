@@ -35,6 +35,7 @@ await send('Runtime.enable'); await send('Page.enable');
 console.log('ブラウザ', await run('navigator.userAgent'), '電波', await run('navigator.onLine'));
 await run("location.href = '/?test=1'"); await sleep(1500);
 const t0 = Date.now(); await until("!!window.__game && !document.querySelector('#start').disabled"); console.log('準備', Date.now() - t0, 'ms');
+console.log('アプリの機能', await run("JSON.stringify({native: window.Capacitor?.isNativePlatform?.(), plugins: Object.keys(window.Capacitor?.Plugins ?? {}), url: location.href})"));
 shot('title'); ok('タイトル', await run('document.title'));
 await tap('#toHow'); await run("document.querySelector('#how').scrollTop = 1e5"); await sleep(300); shot('how'); ok('版の番号', await run("document.querySelector('#ver').textContent"));
 sh('input keyevent 4'); await sleep(1000); ok('戻るボタンでタイトルへ', await run("__game.screen === 'title'"));
@@ -52,5 +53,9 @@ ok('結果から戻る', await run("__game.screen === 'title'"));
 // 別の言語
 await run("(()=>{const l=document.querySelector('#lang');l.value='ar';l.onchange({target:l})})()"); await sleep(500); shot('arabic');
 sh('input keyevent 4'); await sleep(2000); ok('タイトルで戻ると終わる', !front().includes(ID));
+// Capacitor 自身が、ページを読み込む前に出す記録は数えない
+for (let i = errors.length; i--;) if (errors[i].includes('injecting safe area CSS')) errors.splice(i, 1);
 ok('エラーなし', !errors.length || (console.log(errors.join('\n')), false));
 ws.close();
+// うまくいかなかったときは、端末側の記録も出す
+if (process.exitCode) console.log(sh('logcat -d | grep -iE "capacitor|chromium|AndroidRuntime|BackPressed|Chooser" | tail -80'));
