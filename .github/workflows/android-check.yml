@@ -15,6 +15,7 @@ jobs:
       - name: Start emulator
         run: |
           sudo chmod 666 /dev/kvm
+          command -v convert > /dev/null || { sudo apt-get update -q > /dev/null; sudo apt-get install -yq imagemagick > /dev/null; }
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           IMG='system-images;android-35;google_apis;x86_64'
           yes | sdkmanager --licenses > /dev/null || true

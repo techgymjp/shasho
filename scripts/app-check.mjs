@@ -5,7 +5,13 @@ const ID = 'jp.techgym.shasho', sleep = (ms) => new Promise((r) => setTimeout(r,
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1e8 });
 const sh = (s) => adb('shell', s).toString().trim();
 let n = 0;
-const shot = (name) => fs.writeFileSync(`shots/${++n}-${name}.png`, adb('exec-out', 'screencap', '-p'));
+// 画面を撮る。小さくしたものは記録にも書き出し、記録だけで見られるようにする
+const shot = (name) => {
+  const f = `shots/${++n}-${name}`;
+  fs.writeFileSync(f + '.png', adb('exec-out', 'screencap', '-p'));
+  console.log(`写真 ${n}-${name} ${execFileSync('convert', [f + '.png', '-resize', '300x', '-quality', '55', 'jpg:-']).toString('base64')}`);
+};
+const focus = () => sh('dumpsys window | grep mCurrentFocus || true');
 const front = () => sh('dumpsys activity activities | grep -m1 topResumedActivity || true');
 
 adb('install', '-r', 'shasho.apk');
@@ -36,8 +42,9 @@ console.log('ブラウザ', await run('navigator.userAgent'), '電波', await ru
 await run("location.href = '/?test=1'"); await sleep(1500);
 const t0 = Date.now(); await until("!!window.__game && !document.querySelector('#start').disabled"); console.log('準備', Date.now() - t0, 'ms');
 console.log('アプリの機能', await run("JSON.stringify({native: window.Capacitor?.isNativePlatform?.(), plugins: Object.keys(window.Capacitor?.Plugins ?? {}), url: location.href})"));
+console.log('返事', await run("Promise.race([Capacitor.Plugins.App.getInfo().then(JSON.stringify), new Promise((r) => setTimeout(r, 5000, 'なし'))])"), focus());
 shot('title'); ok('タイトル', await run('document.title'));
-await tap('#toHow'); await run("document.querySelector('#how').scrollTop = 1e5"); await sleep(300); shot('how'); ok('版の番号', await run("document.querySelector('#ver').textContent"));
+await tap('#toHow'); await run("document.querySelector('#how').scrollTop = 1e5"); await sleep(300); console.log(await run('__game.screen'), focus()); shot('how'); ok('版の番号', await run("document.querySelector('#ver').textContent"));
 sh('input keyevent 4'); await sleep(1000); ok('戻るボタンでタイトルへ', await run("__game.screen === 'title'"));
 await until('!!__game.view.sets.rush && __game.view.people.faces.ready');
 await tap('#startRush'); await until("__game.screen === 'play'", 20); await sleep(4000); shot('rush');
@@ -45,7 +52,7 @@ ok('音が動いている', (await run('__game.audio.state().ctx')) === 'running
 // 最後の駅を進めて、結果まで
 await run("(()=>{__game.jump(5);const r=__game.round;for(let k=0;k<9000&&r.door!='closed';k++){r.call();if(!r.waiting&&!r.locked&&r.door=='open')r.press();r.step()}r.release();for(let i=0;i<300;i++)r.step();r.press()})()");
 await until("__game.screen === 'result'", 90); await sleep(2500); shot('result');
-await tap('#share'); await sleep(4000); shot('share');
+await tap('#share'); await sleep(4000); console.log(focus()); shot('share');
 const top = front(); console.log(top); ok('共有メニューが開く', /[Cc]hooser|[Rr]esolver/.test(top) && top);
 sh('input keyevent 4'); await sleep(1500);
 if (await run("__game.screen") === 'result') { sh('input keyevent 4'); await sleep(1000); }
@@ -58,4 +65,4 @@ for (let i = errors.length; i--;) if (errors[i].includes('injecting safe area CS
 ok('エラーなし', !errors.length || (console.log(errors.join('\n')), false));
 ws.close();
 // うまくいかなかったときは、端末側の記録も出す
-if (process.exitCode) console.log(sh('logcat -d | grep -iE "capacitor|chromium|AndroidRuntime|BackPressed|Chooser" | tail -80'));
+if (process.exitCode) console.log(sh(`logcat -d --pid=$(pidof ${ID}) | grep -v SafeArea | tail -60`));
