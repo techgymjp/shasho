@@ -1,0 +1,38 @@
+# 確認用APKを仮想端末に入れ、電波のない状態で遊べるか確かめる（手で動かす）
+name: Android check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          IMG='system-images;android-35;google_apis;x86_64'
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager emulator "$IMG" > /dev/null
+          echo no | avdmanager create avd -n phone -k "$IMG" -d pixel_6
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Play offline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download android-latest -p shasho.apk
+          mkdir -p shots
+          node scripts/app-check.mjs
+      - if: always()
+        run: adb logcat -d > shots/logcat.txt; cp emulator.log shots/ || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-check
+          path: shots

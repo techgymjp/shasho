@@ -1,1 +1,25 @@
-{"name":"shasho","private":true,"type":"module","scripts":{"start":"python3 -m http.server 8080","sim":"node tools/bots.mjs"}}
+{
+  "name": "shasho",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "駆け込み乗車お断り（Web / Android）",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "sim": "node tools/bots.mjs",
+    "check": "node scripts/check.cjs",
+    "build:app": "npm run check && node scripts/build-web.cjs",
+    "android:sync": "npm run build:app && npx cap sync android",
+    "android:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.5.2",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.5.2",
+    "@capacitor/filesystem": "8.1.7",
+    "@capacitor/share": "8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.5.2"
+  }
+}

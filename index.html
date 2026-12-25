@@ -6,14 +6,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="description" content="走ってくる人の切れ目を読んでドアを閉める、3Dの車掌ゲーム">
 <meta name="theme-color" content="#f0563f">
+<!-- web-only -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="駆け込み乗車お断り / Doors Closing!">
 <meta property="og:description" content="走ってくる人の切れ目を読んでドアを閉める、3Dの車掌ゲーム">
 <meta property="og:url" content="https://techgymjp.github.io/shasho/">
 <meta property="og:image" content="https://techgymjp.github.io/shasho/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icon.svg">
+<link rel="canonical" href="https://techgymjp.github.io/shasho/">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<!-- /web-only -->
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="vendor/three.core.min.js">
@@ -63,6 +67,7 @@
     <h3 data-t="rush"></h3>
     <p data-t="rushTip"></p>
     <button id="backHow" class="main" data-t="back"></button>
+    <p id="foot"><a id="privacy" data-t="privacy" target="_blank" rel="noopener"></a> <span id="ver" dir="ltr"></span></p>
   </section>
 
   <section id="result">
@@ -84,5 +89,8 @@
 </main>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="man"><circle cx="40" cy="24" r="17" fill="#ffd9b8"/><path d="M22 24a18 18 0 0 1 36 0q-18-12-36 0z" fill="#2a2024"/><circle cx="34" cy="27" r="2.4" fill="#2a2024"/><circle cx="46" cy="27" r="2.4" fill="#2a2024"/><rect x="25" y="43" width="30" height="36" rx="13" fill="#1f6f78"/><path d="M34 78v16M46 78v16" stroke="#2b3145" stroke-width="8" stroke-linecap="round"/></g></defs></svg>
 <script type="module" src="src/main.js"></script>
+<!-- web-only -->
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+<!-- /web-only -->
 </body>
 </html>

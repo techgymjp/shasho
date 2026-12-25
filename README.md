@@ -1,8 +1,9 @@
 # 駆け込み乗車お断り
 
-走ってくる人の切れ目を読んで、誰にも触れずに電車のドアを閉める3Dゲーム（段階4までの試作）。架空の「のんびり線」か「朝ラッシュ」の6駅を回り、2022年の実験での機械の成功率75%と競う。
+走ってくる人の切れ目を読んで、誰にも触れずに電車のドアを閉める3Dゲーム。ウェブ版とAndroidアプリがある。架空の「のんびり線」か「朝ラッシュ」の6駅を回り、2022年の実験での機械の成功率75%と競う。
 
-公開先：https://techgymjp.github.io/shasho/ （`main` をそのまま配信。組み立て作業は不要）
+- 遊ぶ：https://techgymjp.github.io/shasho/ （`main` をそのまま配信。組み立て作業は不要）
+- Androidアプリ（動作確認用APK）：[Releases の android-latest](https://github.com/techgymjp/shasho/releases/tag/android-latest)
 
 | ファイル | 中身 |
 |---|---|
@@ -15,6 +16,9 @@
 | `src/i18n.js`、`src/i18n2.js`、`src/i18n3.js`、`src/i18n4.js` | 20言語の文 |
 | `assets/` | 形、画像、焼き込みの光（`tools/assets` で作ったもの） |
 | `src/main.js` | 画面の切りかえと操作 |
+| `src/native.js` | アプリのときだけの処理（戻るボタン、画像つきの共有） |
+| `sw.js`、`manifest.webmanifest` | 電波がなくても遊ぶ、ホーム画面に置くための設定 |
+| `android/`、`scripts/build-web.cjs` | Androidアプリ |
 | `tools/bots.mjs` | 自動プレイで難しさを測る |
 
 - 手元で動かす：`npm start` → http://localhost:8080
@@ -26,6 +30,15 @@
 - 路線ごとの違いは `src/config.js` の `lines` にまとめてある。朝ラッシュのホームの形（`assets/rush.bin`、`rush.jpg`）は、始まったあとに裏で読み込む
 - 画質は3段（0=パソコン、1=スマホ、2=弱い端末）。始まる前に30人ほどを試しに描いて選び、遊んでいる途中で遅くなったら画面の細かさを下げ、次の駅から1段軽くする。`?q=0`〜`?q=2` で固定できる
 - 遠い人は、粗い形に替え、姿勢の計算も2〜3コマに1回に減らしている（`src/people.js` の `FAR` と `LAZY`）
+
+## Androidアプリ
+
+techgymjp/russell と同じ構成（Capacitor 8、パッケージ名 `jp.techgym.shasho`）。広告は入れていない。
+
+- `main` に push すると GitHub Actions が確認用APKを作り、リリースに載せる。版の番号は `package.json` の `version`
+- Actions の「Android check」を手で動かすと、仮想端末にAPKを入れ、電波なしで遊べるか、共有と戻るボタンが動くかを確かめる
+- Google Play 用のAABは、Secrets に `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` を登録すると、署名付きで Actions の Artifacts にできる。鍵とパスワードはリポジトリに入れない
+- `src/` や `assets/` にファイルを足したら `sw.js` の一覧にも足す（`npm run check` で確かめられる）
 
 ## 3Dの素材
 

@@ -1,0 +1,16 @@
+{
+  "name": "駆け込み乗車お断り",
+  "short_name": "駆け込みお断り",
+  "id": "/shasho/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#f0563f",
+  "theme_color": "#f0563f",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

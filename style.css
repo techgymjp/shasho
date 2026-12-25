@@ -114,3 +114,5 @@ dt{font-size:14px;line-height:1.3}dd{font-size:26px;font-weight:900;margin:0}
 #sound{min-height:44px;width:56px;padding:0;display:grid;place-items:center}
 #sound svg{width:28px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 #sound[aria-pressed=true] .off,#sound[aria-pressed=false] .on{display:none}
+#foot{text-align:center;font-size:14px}
+#foot a{color:inherit;display:inline-block;padding:10px}

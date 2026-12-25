@@ -3,6 +3,8 @@ import { Round, DT } from './sim.js';
 import { View } from './view.js';
 import * as audio from './audio.js';
 import { LOOK_NAMES } from './faces.js';
+import { isApp, onBack, exitApp, shareApp } from './native.js';
+import { APP_VERSION } from './build-info.js';
 import { LANGS, RTL, strings, pickLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,6 +13,8 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem('shasho.' + k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem('shasho.' + k, JSON.stringify(v)); } catch {} },
 };
+// 人に教えるURL。アプリの中でも、ウェブ版のものを出す
+const HOME = isApp || !location.host ? 'https://techgymjp.github.io/shasho/' : location.origin + location.pathname;
 const light = matchMedia('(pointer:coarse)').matches;
 const params = new URLSearchParams(location.search);
 
@@ -33,6 +37,7 @@ function setLang(id) {
   startText();
   $('sound').setAttribute('aria-label', t.sound);
   $('share').textContent = t.share;
+  $('privacy').href = `https://techgym.jp/privacy-policy${id === 'ja' ? '' : '-en'}/`;
 }
 $('lang').append(...LANGS.map((l) => new Option(l.name, l.id)));
 $('lang').onchange = (e) => { store.set('lang', e.target.value); setLang(e.target.value); };
@@ -192,6 +197,9 @@ setSound(!store.get('mute'));
 $('home').onclick = () => show('title');
 $('toHow').onclick = () => { show('how'); $('how').scrollTop = 0; };
 $('backHow').onclick = () => show('title');
+// アプリの戻るボタン。タイトルにいるときは終わる
+onBack(() => { if (screen === 'title') exitApp(); else show('title'); });
+$('ver').textContent = APP_VERSION;
 // 結果を1枚の画像にする
 async function card() {
   const c = document.createElement('canvas'), x = c.getContext('2d'), W = 1080, H = 1350, F = getComputedStyle(document.body).fontFamily;
@@ -208,13 +216,14 @@ async function card() {
   x.fillStyle = '#f6efe0'; x.beginPath(); x.roundRect((W - w) / 2, Y + S - 50, w, 92, 28); x.fill(); text(q, Y + S - 3, 52, '#2a2024', w - 40);
   text(win ? t.win : t.lose, 1115, 72, win ? '#f0563f' : '#2a2024');
   text(`${t.you} ${$('share').dataset.n}%  /  ${t.machine} ${cfg.machine}%`, 1205, 42, '#2a2024');
-  text(location.host + location.pathname, 1280, 34, '#6b5f58');
+  text(HOME.replace(/^https?:\/\//, ''), 1280, 34, '#6b5f58');
   return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
 }
 let photo = null;
 $('share').onclick = async () => {
   const text = `${document.title} ${line === 'rush' ? t.rush : t.line}\n${win ? t.win : t.lose} ${t.you} ${$('share').dataset.n}% / ${t.machine} ${cfg.machine}%\n${results.map((r) => (r.ok ? '🟩' : '⬛')).join('')}`;
-  const url = location.origin + location.pathname;
+  const url = HOME;
+  if (await shareApp(text, url, photo)) return;
   if (navigator.share) {
     const files = photo ? [new File([photo], 'shasho.jpg', { type: 'image/jpeg' })] : null;
     try { await navigator.share(files && navigator.canShare?.({ files }) ? { files, text: `${text}\n${url}` } : { text, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
