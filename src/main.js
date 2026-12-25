@@ -15,7 +15,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('shasho.' + k, JSON.stringify(v)); } catch {} },
 };
 // シェアで送るURLと、共有画像の下に出すURL
-const HOME = 'https://techgym.jp/column/claude-code-game-shasho/';
+const HOME = 'https://techgymjp.github.io/shasho/';
 const light = matchMedia('(pointer:coarse)').matches;
 const params = new URLSearchParams(location.search);
 
@@ -277,7 +277,7 @@ async function card() {
 }
 let photo = null;
 $('share').onclick = async () => {
-  const text = `${document.title} ${line === 'rush' ? t.rush : t.line}\n${win ? t.win : t.lose} ${t.you} ${$('share').dataset.n}% / ${t.machine} ${cfg.machine}%\n${results.map((r) => (r.ok ? '🟩' : '⬛')).join('')}${redos ? `\n${t.redos.replace('{n}', redos)}` : ''}`;
+  const text = `${document.title} ${line === 'rush' ? t.rush : t.line}\n${win ? t.win : t.lose} ${t.you} ${$('share').dataset.n}% / ${t.machine} ${cfg.machine}%\n${results.map((r) => (r.ok ? '🟩' : '⬛')).join('')}${redos ? `\n${t.redos.replace('{n}', redos)}` : ''}\n#techgym`;
   const url = HOME;
   if (await shareApp(text, url, photo)) return;
   if (navigator.share) {
