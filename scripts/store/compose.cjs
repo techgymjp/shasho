@@ -5,7 +5,8 @@ const [, , RAW, LANGS] = process.argv, root = path.join(__dirname, '../..'), STO
 const LOC = { ja: 'ja-JP', en: 'en-US', es: 'es-ES', pt: 'pt-BR', de: 'de-DE', fr: 'fr-FR', it: 'it-IT', ko: 'ko-KR', 'zh-TW': 'zh-TW', id: 'id', ru: 'ru-RU', vi: 'vi', tr: 'tr-TR', th: 'th', ar: 'ar', hi: 'hi-IN', bn: 'bn-BD', ur: 'ur', sw: 'sw', ta: 'ta-IN' };
 const FONT = (l) => `'Noto Sans',${{ ko: "'Noto Sans CJK KR',", 'zh-TW': "'Noto Sans CJK TC',", ar: "'Noto Sans Arabic',", ur: "'Noto Sans Arabic',", th: "'Noto Sans Thai',", hi: "'Noto Sans Devanagari',", bn: "'Noto Sans Bengali',", ta: "'Noto Sans Tamil'," }[l] || ''}'Noto Sans CJK JP',sans-serif`;
 const img = (f) => `data:image/${f.endsWith('jpg') ? 'jpeg' : 'png'};base64,${fs.readFileSync(f).toString('base64')}`;
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+// 「75 %」や「 ?」の前で行が分かれないようにする
+const esc = (s) => s.replace(/ (?=[?!:;%»])/g, '\u00a0').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const NAMES = ['close', 'sprint', 'rush', 'wait', 'face', 'result'];
 (async () => {
   const b = await chromium.launch();

@@ -36,7 +36,7 @@ const SCENES = [
     }
     if (!want(5) && !want(6)) continue;
     // 最後の駅で発車させて、あと一歩の顔と、結果の画面へ
-    await p.evaluate(() => { window.__r = Math.random; Math.random = () => 0.3; });
+    await p.evaluate(() => { window.__r = Math.random; let k = 1; Math.random = () => (k *= 0.99); });   // 驚いた顔が最後の駅に来る並び
     await start('easy');
     await p.evaluate(() => {
       __game.results.length = 0; Math.random = () => 1.5 / 2 ** 32; __game.jump(5); Math.random = window.__r; __game.results[2].ok = false;
