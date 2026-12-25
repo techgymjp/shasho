@@ -14,8 +14,8 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem('shasho.' + k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem('shasho.' + k, JSON.stringify(v)); } catch {} },
 };
-// 人に教えるURL。アプリの中でも、ウェブ版のものを出す
-const HOME = 'https://techgym.jp/column/claude-code-game-shasho/';   // シェアで送るページ
+// シェアで送るURLと、共有画像の下に出すURL
+const HOME = 'https://techgym.jp/column/claude-code-game-shasho/';
 const light = matchMedia('(pointer:coarse)').matches;
 const params = new URLSearchParams(location.search);
 
