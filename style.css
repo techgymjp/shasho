@@ -161,3 +161,5 @@ h1{font-size:clamp(24px,8.5vh,34px);padding:8px 14px;border-block-width:5px;marg
 #stage.shot #line{bottom:12px;gap:4px}
 #stop{top:19%;padding:8px 16px 6px;border-bottom-width:8px}
 }
+/* ウェブ版だけに出す、Google Play へのリンク */
+.store{align-self:center;min-height:44px;display:flex;align-items:center;text-align:center;color:inherit;font-weight:700}
