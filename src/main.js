@@ -21,7 +21,7 @@ const params = new URLSearchParams(location.search);
 let base = tuned(), line = 'easy';
 let t = {}, cfg = forLine(base, line), view = null, ready = false;
 let screen = 'title', round = null, index = 0, results = [], ended = 0, demo = null;
-let toastTimer = 0, loaded = 0, faces = [], order = [], shot = null;
+let toastTimer = 0, loaded = 0, faces = [], order = [], shot = null, ride = 0;
 
 const startText = () => { $('start').textContent = ready ? t.line : `${t.loading} ${loaded}%`; $('startRush').textContent = t.rush; };
 // ---- 言語
@@ -63,7 +63,7 @@ async function newGame(id = line) {
 }
 function nextRound() {
   round = new Round(cfg, index, (Math.random() * 2 ** 32) >>> 0);
-  ended = 0; shot = null;
+  ended = ride = 0; shot = null; $('veil').classList.remove('on');
   view.act = null; view.setStation(index);
   stage.classList.remove('shot');
   view.phase.clear();
@@ -108,14 +108,13 @@ function handle(ev) {
   if (ev.type === 'depart' || ev.type === 'stopped' || ev.type === 'refused') {
     const late = Math.floor(round.delay), ok = round.success;
     results.push({ ok, late, touch: round.contacts, waited: round.waited, score: round.points });
-    ended = 0.001; hold = ok ? 1.9 : 3; $('stop').classList.remove('on');
+    ended = 0.001; hold = ev.type === 'depart' ? Infinity : 3; $('stop').classList.remove('on');
     tip('');
     if (ev.type !== 'refused') audio.sfx('buzz', 0.6);
     if (ev.type === 'depart') {
       // 失敗したときは、何が原因だったかを必ず出す
       toast(late ? t.late.replace('{n}', late) : t.onTime, ok ? '' : round.contacts ? (lastHit === 'sprint' ? t.why : t.body) : t.tooLate, !ok);
       setTimeout(() => audio.sfx(late ? 'late' : 'good', 0.7), 500);
-      setTimeout(() => audio.sfx('go', 0.5), 750);
     } else {
       toast(ev.type === 'stopped' ? t.stopped : t.next, ev.type === 'stopped' ? t.near : t.refused, true);
       setTimeout(() => audio.sfx('late', 0.7), 500);
@@ -128,11 +127,16 @@ function startShot() {
   const { r, sec } = round.almost, name = order[index % order.length], s = Math.max(0.1, sec).toFixed(1);
   shot = { name, sec: +s, snapped: false };
   view.act = { r, name, t: 0 };
-  hold = cfg.almost.show + 0.35;
   stage.classList.add('shot');
   $('line').children[0].textContent = t[name]; $('line').children[1].textContent = t.almost.replace('{n}', s);
   $('line').style.animationName = 'none'; void $('line').offsetWidth; $('line').style.animationName = '';
   setTimeout(() => audio.sfx('miss', 0.6), 350);
+}
+// 電車が動きだす。あとは hold まで走って、次の駅へ
+function leave() {
+  ride = ended; hold = ended + cfg.depart.show;
+  if (shot) { stage.classList.remove('shot'); view.act = null; shot = null; }
+  audio.sfx('go', 0.6);
 }
 function drawFace(c, from) { const x = c.getContext('2d'); c.width = c.height = from.width; x.drawImage(from, 0, 0); }
 
@@ -163,12 +167,17 @@ function finish() {
   // 押した瞬間に渡せるよう、画像は先に作っておく
   photo = null; if (faces.length) card().then((b) => { photo = b; });
   toast(''); stage.classList.remove('shot'); view.act = null; view.shutter = 0;
+  $('veil').classList.remove('on');
   show('result'); $('result').scrollTop = 0;
 }
 
 // ---- 入力。画面のどこを押してもよい
-// 顔をひととおり見たあとは、押すと次の駅へ進める
-const skipShot = () => { if (!shot || !shot.snapped) return false; hold = 0; return true; };
+// 顔をひととおり見たあとは押すと発車し、走っている間は押すと次の駅へ進める
+const skipShot = () => {
+  if (ride && ended > ride + 0.5) { hold = 0; return true; }
+  if (shot?.snapped) { leave(); return true; }
+  return false;
+};
 let opened = true, pointer = null, hold = 1.9, lastHit = '';
 const callOut = () => { if (screen === 'play') round.call(); };
 $('call').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); audio.wake(); callOut(); });
@@ -296,8 +305,12 @@ function frame(now) {
   if (ended) {
     ended += dt;
     if (round.done === 'depart') {
-      if (!shot && ended > 0.35 && round.almost && view.people.faces.ready) startShot();
-      view.shift = 0.55 * Math.max(0, ended - (shot ? 2.45 : 0.7)) ** 2;
+      if (!ride) {
+        if (!shot && ended > 0.35 && round.almost && view.people.faces.ready) startShot();
+        if (ended > (shot ? cfg.almost.show + 0.35 : cfg.depart.wait)) leave();
+      }
+      view.shift = ride ? cfg.depart.pull * (ended - ride) ** 2 : 0;
+      if (ride && ended > hold - 0.3) $('veil').classList.add('on');
     }
     if (ended > hold) {
       if (++index >= cfg.rounds) { demo = null; finish(); return; }

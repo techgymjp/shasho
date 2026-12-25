@@ -116,3 +116,6 @@ dt{font-size:14px;line-height:1.3}dd{font-size:26px;font-weight:900;margin:0}
 #sound[aria-pressed=true] .off,#sound[aria-pressed=false] .on{display:none}
 #foot{text-align:center;font-size:14px}
 #foot a{color:inherit;display:inline-block;padding:10px}
+/* 発車したあと、次の駅までの暗転 */
+#veil{position:absolute;inset:0;background:var(--ink);opacity:0;pointer-events:none;transition:opacity .28s}
+#veil.on{opacity:1}

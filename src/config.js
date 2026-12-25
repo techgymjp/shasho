@@ -82,6 +82,8 @@ export const CONFIG = {
 
   // あと一歩の顔。閉まりきったとき、着くまでこの秒数より近かった人を映す
   almost: { under: 1.6, show: 2.7 },
+  // 発車。show 秒のあいだ、だんだん速くなってホームを離れる。進む距離は pull × 秒 × 秒（m）
+  depart: { wait: 0.7, show: 2.8, pull: 1.4 },
 
   score: { onTime: 100, late: 50, waited: 100, refused: -100 },
 
