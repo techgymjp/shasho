@@ -88,6 +88,7 @@ export class Round {
     r.id = this.nextId++;
     r.lane = ((r.id * 0.618) % 1) * 2 - 1;
     r.seed = this.rand();
+    r.stair = Math.floor(((r.seed * 53) % 1) * (this.cfg.stairs ?? 1)); // どの階段から来るか
     r.bag = type === 'sprint' || this.rand() < 0.55; // かばんを持つだけでは見分けられない
     r.spawn = arrival - travelTime(type, r.v0, this.cfg);
     this.pending.push(r);

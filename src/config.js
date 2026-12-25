@@ -87,7 +87,24 @@ export const CONFIG = {
 
   // 癖の見た目の大きさ。1が標準。大きいほど分かりやすい
   look: { tell: 1.0 },
+
+  // 路線ごとの違い。ここに書いたものだけ、上の値と置きかわる
+  lines: {
+    easy: {},
+    rush: {                    // 朝ラッシュ：階段が3つ、人が途切れない
+      stairs: 3,
+      flow: { spacing: [0.2, 0.36], gap: [1.6, 1.25], cluster: [7, 11], firstExtra: 6, sprintFrom: 1, quitFrom: 2, trickRate: 0.9 },
+      time: { onTime: 13 },    // 切れ目が少ないので、少し長く待てる
+      assist: { rounds: [2, 4, 6] },
+      pair: { rounds: [3, 5, 6] },
+    },
+  },
 };
+export function forLine(cfg, id) {
+  const c = structuredClone(cfg);
+  for (const [k, v] of Object.entries(cfg.lines[id])) c[k] = typeof v === 'object' ? { ...c[k], ...structuredClone(v) } : v;
+  return c;
+}
 
 // 画面の「調整」から動かせる倍率
 export const TUNABLES = [
@@ -103,6 +120,7 @@ export function tuned(t = {}) {
   c.run.speedMin *= t.speed ?? 1;
   c.run.speedMax *= t.speed ?? 1;
   c.flow.gap = c.flow.gap.map((g) => g * (t.gap ?? 1));
+  c.lines.rush.flow.gap = c.lines.rush.flow.gap.map((g) => g * (t.gap ?? 1));
   c.look.tell *= t.tell ?? 1;
   return c;
 }

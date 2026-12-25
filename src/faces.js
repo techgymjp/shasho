@@ -37,7 +37,7 @@ export class Faces {
     };
     const mesh = (map, names) => {
       const g = new THREE.BufferGeometry(); Object.assign(g.attributes, attrs);
-      const m = new THREE.SkinnedMesh(g, people.material(map)); m.frustumCulled = false; m.visible = false; m.bindMode = 'detached';
+      const m = new THREE.SkinnedMesh(g, people.material(map)); m.visible = false; people.still(m);
       m.userData.sets = names.map((list) => { const a = list.map((k) => get(Uint16Array, h.idx[k])), all = new Uint16Array(a.reduce((s, x) => s + x.length, 0)); let o = 0; for (const x of a) { all.set(x, o); o += x.length; } return new THREE.BufferAttribute(all, 1); });
       g.setIndex(m.userData.sets[0]); people.scene.add(m); return m;
     };

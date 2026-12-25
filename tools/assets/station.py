@@ -1,4 +1,5 @@
-"""ホームと電車（すべて架空）の形、質感の画像、焼き込みの光を作る。  使い方: python3 station.py <書き出し先>"""
+"""ホームと電車（すべて架空）の形、質感の画像、焼き込みの光を作る。  使い方: python3 station.py <書き出し先> [rush]
+rush を付けると、階段が3つある朝ラッシュのホーム（rush.bin と rush.jpg だけ）を作る"""
 import sys, json, struct
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -6,6 +7,8 @@ from embreex import rtcore_scene as rtcs
 from embreex.mesh_construction import TriangleMesh
 OUT = sys.argv[1].rstrip('/') + '/'
 R = np.random.default_rng(5)
+RUSH = 'rush' in sys.argv[2:]; EV = .55 if RUSH else 0   # エレベーターを右へずらす
+HOLES = [(3.65, 4.95, -15.5), (1.45, 2.85, -20.5)] if RUSH else []; HOLE = 4.0   # 地下からの階段: 左右の端、上り口
 DOOR_Z, PITCH, DOORS, W, H = -5.6, 6.4, 9, 1.8, 2.05
 CAM = np.array([2.62, 2.75, 0.3])
 # 名前: (1枚が何メートルか, 照り返しの色, 発光)
@@ -86,7 +89,22 @@ TRAIN = len(Q)  # ここまでが電車。発車のとき、まとめて動か�
 # ---- 線路とホーム
 quad((-6, -1.15, 3), (6.1, 0, 0), (0, 0, -63), 'ballast'); quad((.12, -1.15, 3), (0, 0, -63), (0, 1.1, 0), 'concrete')
 quad((.12, -.06, 3), (0, 0, -63), (0, .06, 0), 'edge')
-for a, b, m, y in ((.12, .42, 'edge', 0), (.42, .82, 'floor', 0), (.82, 1.12, 'tactile', .004), (1.12, 8.8, 'floor', 0)): quad((a, y, 3), (b - a, 0, 0), (0, 0, -62), m)
+for a, b, m, y in ((.12, .42, 'edge', 0), (.42, .82, 'floor', 0), (.82, 1.12, 'tactile', .004)): quad((a, y, 3), (b - a, 0, 0), (0, 0, -62), m)
+cut = 3.
+for x0, x1, z in HOLES:
+    quad((1.12, 0, cut), (7.68, 0, 0), (0, 0, z - cut), 'floor'); cut = z - HOLE
+    quad((1.12, 0, z), (x0 - 1.12, 0, 0), (0, 0, -HOLE), 'floor'); quad((x1, 0, z), (8.8 - x1, 0, 0), (0, 0, -HOLE), 'floor')
+    # 穴の内側と、奥へ下りる段、手すり
+    quad((x0, -3, z), (0, 0, -HOLE), (0, 3, 0), 'paint'); quad((x1, -3, z - HOLE), (0, 0, HOLE), (0, 3, 0), 'paint'); quad((x0, -3, z - HOLE), (x1 - x0, 0, 0), (0, 3, 0), 'paint')
+    for i in range(13): quad((x0, -.172 * (i + 1), z - .29 * i), (x1 - x0, 0, 0), (0, 0, -.29), 'stair')
+    box(x0, x1, -.02, .006, z, z + .3, 'tactile', 'd')
+    for a, b, c, d in ((x0 - .05, x0, z - HOLE, z), (x1, x1 + .05, z - HOLE, z), (x0 - .05, x1 + .05, z - HOLE - .05, z - HOLE)): box(a, b, 0, .16, c, d, 'teal', 'd')
+    for y in (.45, .75, 1.05):
+        for x in (x0 - .025, x1 + .025): tube((x, y, z), (x, y, z - HOLE), .022 if y > 1 else .012, 'steel', 6)
+        tube((x0 - .025, y, z - HOLE), (x1 + .025, y, z - HOLE), .022 if y > 1 else .012, 'steel', 6)
+    for x in (x0 - .025, x1 + .025):
+        for k in range(4): tube((x, 0, z - k * HOLE / 3), (x, 1.05, z - k * HOLE / 3), .024, 'coral' if k == 0 else 'steel', 6)
+quad((1.12, 0, cut), (7.68, 0, 0), (0, 0, -59 - cut), 'floor')
 # 階段（奥）
 n, rise, run, zs = 22, .172, .29, -28.0
 for i in range(n):
@@ -128,10 +146,10 @@ for z in np.arange(3, -34, -1.15): box(8.66, 8.7, 0, 1.15, z - .02, z + .02, 'pa
 box(8.64, 8.72, 1.12, 1.18, -34, 3, 'paint'); box(8.67, 8.69, .1, 1.1, -34, 3, 'paint', 'tdfb') if False else None
 for y in np.arange(.2, 1.1, .16): box(8.67, 8.69, y - .012, y + .012, -34, 3, 'paint', 'fb')
 # エレベーター
-box(4.42, 6.2, 0, 3.6, -19.2, -17.2, 'paint', 'b'); quad((4.62, 0, -17.18), (1.3, 0, 0), (0, 2.15, 0), 'steel'); quad((5.26, 0, -17.17), (.02, 0, 0), (0, 2.15, 0), 'rubber'); 
-for a, b, c, d in ((4.55, 4.62, 0, 2.15), (5.92, 5.99, 0, 2.15), (4.55, 5.99, 2.15, 2.25)): box(a, b, c, d, -17.2, -17.13, 'dark')
-for x in (4.72, 5.36): quad((x, .9, -17.165), (.46, 0, 0), (0, 1.05, 0), 'signs', (.75, 0, 1, .25))
-box(4.62, 5.92, 2.45, 2.95, -17.2, -17.1, 'signs', uv=(.5, 0, .75, .25))
+box(4.42 + EV, 6.2 + EV, 0, 3.6, -19.2, -17.2, 'paint', 'b'); quad((4.62 + EV, 0, -17.18), (1.3, 0, 0), (0, 2.15, 0), 'steel'); quad((5.26 + EV, 0, -17.17), (.02, 0, 0), (0, 2.15, 0), 'rubber'); 
+for a, b, c, d in ((4.55, 4.62, 0, 2.15), (5.92, 5.99, 0, 2.15), (4.55, 5.99, 2.15, 2.25)): box(a + EV, b + EV, c, d, -17.2, -17.13, 'dark')
+for x in (4.72, 5.36): quad((x + EV, .9, -17.165), (.46, 0, 0), (0, 1.05, 0), 'signs', (.75, 0, 1, .25))
+box(4.62 + EV, 5.92 + EV, 2.45, 2.95, -17.2, -17.1, 'signs', uv=(.5, 0, .75, .25))
 # 向こう側の線路と町
 quad((8.95, -1.15, 3), (30, 0, 0), (0, 0, -110), 'ballast'); quad((8.95, -1.15, 3), (0, 0, -63), (0, 1.15, 0), 'concrete')
 box(16.5, 16.7, -1.15, 1.4, -100, 3, 'concrete', 'b')
@@ -150,6 +168,7 @@ def noise(b, seed=0, ax=(1, 1)):
     g = np.fft.ifft2(np.fft.fft2(f) / (1 + (kx ** 2 + ky ** 2)) ** (b / 2)).real; return (g - g.mean()) / g.std()
 yy, xx = np.mgrid[:S, :S] / S
 def save(n, rgb, h=None, k=2., q=80):
+    if RUSH: return
     Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8)).save(OUT + n + '.jpg', quality=q)
     if h is not None:
         dx, dy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k; m = np.sqrt(dx ** 2 + dy ** 2 + 1)
@@ -200,7 +219,7 @@ d.rectangle((512, 768, 768, 1024), fill=(20, 76, 84)); f = (245, 245, 240)
 for y0, up in ((800, 1), (960, 0)): d.polygon([(560, y0 + (40 if up else 0)), (620, y0 + (40 if up else 0)), (590, y0 + (0 if up else 40))], fill=f)
 d.ellipse((655, 800, 685, 830), fill=f); d.line((670, 836, 670, 900, 715, 900, 730, 950), fill=f, width=14); d.arc((630, 870, 720, 960), 40, 260, fill=f, width=10)
 d.rectangle((768, 768, 1024, 1024), fill=(92, 112, 118)); d.polygon([(768, 1024), (900, 768), (960, 768), (828, 1024)], fill=(128, 150, 156))
-im.save(OUT + 'signs.jpg', quality=86)
+if not RUSH: im.save(OUT + 'signs.jpg', quality=86)
 
 # ---- 光の焼き込み
 P = np.stack([np.concatenate([q[0], q[1], q[2]]) for q in Q]); O, U, V = P[:, :3], P[:, 3:6], P[:, 6:]; NN = np.stack([q[3] for q in Q]); lu, lv = np.linalg.norm(U, axis=1), np.linalg.norm(V, axis=1)
@@ -247,7 +266,7 @@ for i in range(len(Q)):
     lm[py[i]:py[i] + ah[i], px[i]:px[i] + aw[i]] = e; y, x = py[i], px[i]
     if y + ah[i] < LH: lm[y + ah[i], x:x + aw[i]] = e[-1]
     if x + aw[i] < LM: lm[y:y + ah[i], x + aw[i]] = e[:, -1]
-MAXE = 9.; Image.fromarray((np.clip(lm / MAXE, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(OUT + 'light.jpg', quality=92, subsampling=0)
+MAXE = 9.; Image.fromarray((np.clip(lm / MAXE, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(OUT + ('rush.jpg' if RUSH else 'light.jpg'), quality=92, subsampling=0)
 # ---- 書き出し
 head, chunks, at = dict(light=MAXE, mats=[], glass=GLASS), [], 0
 for m, tr in [(m, tr) for m in MAT for tr in (0, 1)]:
@@ -265,4 +284,4 @@ for m, tr in [(m, tr) for m in MAT for tr in (0, 1)]:
     arr = [np.array(pos, '<f4'), np.array(uv, '<f4'), np.array(uv2, '<f4'), np.array(nr, '<f4')]; rec = dict(name=m, train=tr, n=len(ids) * 4, at=at)
     for a_ in arr: b_ = a_.tobytes(); chunks.append(b_); at += len(b_)
     head['mats'].append(rec)
-j = json.dumps(head).encode(); j += b' ' * (-len(j) % 4); open(OUT + 'station.bin', 'wb').write(struct.pack('<I', len(j)) + j + b''.join(chunks)); print('完了', at // 1024, 'KB')
+j = json.dumps(head).encode(); j += b' ' * (-len(j) % 4); open(OUT + ('rush.bin' if RUSH else 'station.bin'), 'wb').write(struct.pack('<I', len(j)) + j + b''.join(chunks)); print('完了', at // 1024, 'KB')

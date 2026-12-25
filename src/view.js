@@ -9,6 +9,7 @@ const LOOK = {
   paint: [0.5, 0], stair: [0.75, 0], lino: [0.45, 0], seat: [0.95, 0], ballast: [0.95, 0, 1], city: [0.9, 0], signs: [0.4, 0],
   coral: [0.35, 0, 0, 0xc93a22], teal: [0.35, 0, 0, 0x0f5058], rubber: [0.8, 0, 0, 0x16171a], dark: [0.5, 0, 0, 0x2a2e31], panel: [0.6, 0, 0, 0xe6e2d6], orange: [0.45, 0, 0, 0xd9731a],
 };
+const RIDERS = [[-1.0, -5.0, 1.3], [-1.5, -6.1, 0.4], [-1.9, -4.3, 2.2], [-0.95, -11.6, 1.6], [-1.6, -12.4, 0.9], [-1.25, -18.2, 1.2]].map(([x, z, yaw], i) => ({ id: 90001 + i, type: 'rider', seed: (i * 0.37 + 0.11) % 1, x, z, yaw, v: 0, d: -1, state: 'in', tell: 0, lane: 0 }));
 const HERO_Z = DOOR_Z - W / 4, lerp = (a, b, k) => a + (b - a) * k;
 // 駅ごとの [空の色, 光の色, 明るさ]。夜明けから昼前まで
 const HOURS = [
@@ -19,19 +20,37 @@ const PEOPLE = ['suit', 'boss', 'tee', 'vest', 'lady', 'pony', 'long', 'elder'];
 const url = (f) => new URL('../assets/' + f, import.meta.url).href;
 
 export class View {
-  constructor(canvas, light) {
-    this.light = light;
-    this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  constructor(canvas, light, level = light ? 1 : 0) {
+    this.light = light; this.level = 0; this.wish = level;
+    this.r = new THREE.WebGLRenderer({ canvas, antialias: level < 2, powerPreference: 'high-performance' });
     this.r.toneMapping = THREE.ACESFilmicToneMapping;
     this.r.toneMappingExposure = 1.12;
-    this.ratio = Math.min(window.devicePixelRatio || 1, light ? 1.5 : 2);
+    this.ratio = Math.min(window.devicePixelRatio || 1, level === 2 ? 1 : light ? 1.5 : 2);
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(0xc3d3dc, 30, 150);
     this.cam = new THREE.PerspectiveCamera(70, 1, 0.1, 220);
     this.people = new People(this.scene, light);
     this.shift = 0; this.time = 0; this.act = null; this.shutter = 0; this.expo = 1.12; this.phase = new Map();
-    this.path = this.curve([[-1.9, 0, DOOR_Z + 0.2], [0, 0, DOOR_Z], [1.25, 0, DOOR_Z - 0.9], [2.35, 0, DOOR_Z - 4.4], [3.1, 0, -20], [3.4, 0, -27.9], [3.4, 3.78, -34.3], [3.4, 3.78, -40]]);
-    this.lift = this.curve([[-1.9, 0, DOOR_Z + 0.5], [0, 0, DOOR_Z + 0.3], [1.3, 0, DOOR_Z - 0.2], [2.9, 0, DOOR_Z - 2.6], [4.6, 0, -13.2], [5.25, 0, -16.6], [5.25, 0, -18.4]]);
+    this.sets = {}; this.scene.matrixAutoUpdate = false;
+    const main = this.curve([[-1.9, 0, DOOR_Z + 0.2], [0, 0, DOOR_Z], [1.25, 0, DOOR_Z - 0.9], [2.35, 0, DOOR_Z - 4.4], [3.1, 0, -20], [3.4, 0, -27.9], [3.4, 3.78, -34.3], [3.4, 3.78, -40]]);
+    const lift = this.curve([[-1.9, 0, DOOR_Z + 0.5], [0, 0, DOOR_Z + 0.3], [1.3, 0, DOOR_Z - 0.2], [2.9, 0, DOOR_Z - 2.6], [4.6, 0, -13.2], [5.25, 0, -16.6], [5.25, 0, -18.4]]);
+    // 朝ラッシュ：奥の階段と、地下から上がってくる階段が2つ
+    const D = [[-1.9, 0, DOOR_Z + 0.2], [0, 0, DOOR_Z]];
+    this.routes = {
+      easy: { paths: [main], lift, exits: [] },
+      rush: {
+        paths: [
+          this.curve([...D, [1.25, 0, DOOR_Z - 0.9], [2.2, 0, DOOR_Z - 4.4], [2.35, 0, -14], [2.7, 0, -19], [3.75, 0, -22.6], [3.6, 0, -25], [3.4, 0, -27.9], [3.4, 3.78, -34.3], [3.4, 3.78, -40]]),
+          this.curve([...D, [1.4, 0, DOOR_Z - 0.9], [3.0, 0, -10.4], [4.15, 0, -14], [4.3, 0, -15.6], [4.3, -2.3, -19.4], [4.3, -2.6, -30]]),
+          this.curve([...D, [1.2, 0, DOOR_Z - 1], [2.0, 0, -10.5], [2.1, 0, -16], [2.15, 0, -20.6], [2.15, -2.3, -24.4], [2.15, -2.6, -40]]),
+        ],
+        lift: this.curve([[-1.9, 0, DOOR_Z + 0.5], [0, 0, DOOR_Z + 0.3], [1.3, 0, DOOR_Z - 0.2], [2.9, 0, DOOR_Z - 2.6], [5.2, 0, -13.2], [5.8, 0, -16.6], [5.8, 0, -18.4]]),
+        exits: [0, -15.5, -20.5],
+      },
+    };
+    this.line = 'easy';
+    canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+    canvas.addEventListener('webglcontextrestored', () => this.mirror());
   }
   curve(pts) {
     const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.35);
@@ -42,7 +61,7 @@ export class View {
   }
 
   async load(onProgress) {
-    let done = 0; const step = (p) => p.then((x) => { onProgress?.(++done / total); return x; });
+    let done = 0; const step = (p) => p.then((x) => { if (done < total) onProgress?.(++done / total); return x; });
     const { light } = this, loader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
     const tex = (f, srgb = true, flip = false) => step(new Promise((ok, ng) => loader.load(url(f), ok, undefined, ng)).then((img) => {
       const t = new THREE.Texture(img); t.flipY = false; t.needsUpdate = true;
@@ -58,15 +77,15 @@ export class View {
       bin('station.bin'), bin('people.bin'), tex('light.jpg'),
       Promise.all(names.map((k) => tex(k + '.jpg'))), Promise.all(bumps.map((k) => tex(k + '_n.jpg', false))), Promise.all(PEOPLE.map((k) => tex(k + '.webp'))),
     ]);
-    lm.wrapS = lm.wrapT = THREE.ClampToEdgeWrapping; lm.channel = 1; lm.generateMipmaps = false; lm.minFilter = THREE.LinearFilter;
-    this.station(station, lm, Object.fromEntries(names.map((k, i) => [k, maps[i]])), Object.fromEntries(bumps.map((k, i) => [k, normals[i]])));
+    this.maps = Object.fromEntries(names.map((k, i) => [k, maps[i]])); this.normals = Object.fromEntries(bumps.map((k, i) => [k, normals[i]]));
+    this.train = new THREE.Group(); this.scene.add(this.train);
+    this.bin = bin; this.sky = this.makeSky();
+    this.station('easy', station, lm); this.setLine('easy');
     // ホームそのものを映り込みに使う
-    const pm = new THREE.PMREMGenerator(this.r);
-    this.env = pm.fromScene(this.scene, 0, 0.1, 200, { size: 128, position: new THREE.Vector3(1.9, 1.5, -8.5) }).texture;
-    for (const m of this.lit) { m.envMap = this.env; m.needsUpdate = true; }
+    this.mirror();
     this.doors();
     this.people.build(crowd, Object.fromEntries(PEOPLE.map((k, i) => [k, skins[i]])), this.env);
-    this.people.warm(2);
+    this.people.warm(3); this.setLevel(this.wish);
     // 初めて出たときに引っかからないよう、ここで準備を済ませる
     skins.forEach((t) => this.r.initTexture(t));
     const late = [this.people.cane, this.people.stroller, this.ring];
@@ -75,9 +94,51 @@ export class View {
     late.forEach((o) => { o.visible = false; });
   }
 
-  station(buffer, lm, maps, normals) {
+  mirror() {
+    const pm = new THREE.PMREMGenerator(this.r);
+    this.env = pm.fromScene(this.scene, 0, 0.1, 200, { size: 128, position: new THREE.Vector3(1.9, 1.5, -8.5) }).texture;
+    this.scene.traverse((o) => { const m = o.material; if (m?.isMeshStandardMaterial) { m.envMap = this.env; m.needsUpdate = true; } });
+    for (const s of Object.values(this.sets)) for (const m of s.lit) if (m.isMeshStandardMaterial) { m.envMap = this.env; m.needsUpdate = true; }
+    this.people.env = this.env;
+  }
+  // 朝ラッシュのホーム。遊び始める前に裏で読み込む
+  loadRush() {
+    return (this.rushing ??= Promise.all([this.bin('rush.bin'), this.tex('rush.jpg')]).then(([b, lm]) => {
+      this.station('rush', b, lm); this.setLevel(this.level, true);
+      this.r.initTexture(lm);
+    }).catch((e) => { this.rushing = null; throw e; }));
+  }
+  setLine(id) { this.line = id; for (const [k, s] of Object.entries(this.sets)) s.still.visible = s.train.visible = k === id; }
+
+  // 画質の段。0=パソコン 1=スマホ 2=弱い端末（映り込みとでこぼこを省く。光は焼き込みなので見た目は大きく変わらない）
+  setLevel(n, force) {
+    if (n === this.level && !force) return;
+    this.level = n; this.people.setLevel(n);
+    for (const s of Object.values(this.sets)) for (const { mesh, rich, plain } of s.swap) mesh.material = n === 2 ? plain : rich;
+  }
+  // 30人ほどを試しに描き、間に合わないなら遊ぶ前に軽くする
+  bench(round) {
+    const gl = this.r.getContext(), px = new Uint8Array(4);
+    const one = () => { const a = performance.now(); round.step(1 / 60); this.draw(round, 1 / 60, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - a; };
+    for (let k = 0; k < 4; k++) {
+      one(); one();
+      const ms = [one(), one(), one()].sort((a, b) => a - b)[1];
+      this.took = ms;
+      if (ms < 15 || !this.lighter()) break;
+    }
+  }
+  lighter() {
+    if (this.level < 2) { this.setLevel(this.level + 1); if (this.level === 2) this.ratio = Math.min(this.ratio, 1.15); } else if (this.ratio > 0.65) this.ratio = Math.max(0.65, this.ratio * 0.82); else return false;
+    this.size(this.w, this.h);
+    return true;
+  }
+
+  station(id, buffer, lm) {
+    const { maps, normals } = this;
+    lm.wrapS = lm.wrapT = THREE.ClampToEdgeWrapping; lm.channel = 1; lm.generateMipmaps = false; lm.minFilter = THREE.LinearFilter;
     const n = new Uint32Array(buffer, 0, 1)[0], head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), base = 4 + n;
-    this.lit = []; this.train = new THREE.Group(); this.scene.add(this.train);
+    const set = (this.sets[id] = { lit: [], swap: [], still: new THREE.Group(), train: new THREE.Group() });
+    set.still.visible = set.train.visible = false; this.scene.add(set.still); this.train.add(set.train);
     for (const { name, train, n: count, at } of head.mats) {
       const g = new THREE.BufferGeometry(); let o = base + at;
       for (const [k, s] of [['position', 3], ['uv', 2], ['uv1', 2], ['normal', 3]]) { g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(buffer, o, count * s), s)); o += count * s * 4; }
@@ -94,19 +155,27 @@ export class View {
         m.onBeforeCompile = (s) => {
           s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', ''));
         };
-        this.lit.push(m);
+        set.lit.push(m);
       }
-      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false;
-      (train ? this.train : this.scene).add(mesh);
+      const mesh = new THREE.Mesh(g, m);
+      if (m.isMeshStandardMaterial) {
+        m.envMap = this.env ?? null;
+        const plain = new THREE.MeshBasicMaterial({ map: m.map, color: m.color, lightMap: lm, lightMapIntensity: head.light });
+        if (name === 'signs') plain.color.multiplyScalar(1.3);
+        set.lit.push(plain); set.swap.push({ mesh, rich: m, plain });
+      }
+      mesh.matrixAutoUpdate = false; mesh.frustumCulled = false;
+      (train ? set.train : set.still).add(mesh);
     }
-    // 空
+    this.windows = head.glass;
+  }
+  makeSky() {
     const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
     for (const [p, k] of [[0, '#5d93c4'], [0.3, '#8fb7d6'], [0.47, '#d3e0e6'], [0.52, '#cbd4d6'], [1, '#8d9292']]) gr.addColorStop(p, k);
     x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const sky = new THREE.Mesh(new THREE.SphereGeometry(190, 20, 24), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, color: new THREE.Color(2.1, 2.1, 2.1) }));
-    this.sky = sky; this.scene.add(sky);
-    this.windows = head.glass;
+    this.scene.add(sky); return sky;
   }
 
   doors() {
@@ -141,15 +210,17 @@ export class View {
   place(r, out) {
     if (r.type === 'pair') { const k = Math.max(0, r.d - 0.62); out.x = 0.62 + k * 0.95; out.y = 0; out.z = DOOR_Z - 1.05 - k * 0.7; out.yaw = r.called && r.v ? -0.4 : -1.15; return out; }
     if (r.type === 'mate') { out.x = -0.5; out.y = 0; out.z = DOOR_Z - 0.62; out.yaw = 2.0; return out; }
-    const c = r.assist ? this.lift : this.path;
+    const way = this.routes[this.line], c = r.assist ? way.lift : way.paths[r.stair ?? 0] ?? way.paths[0], exit = way.exits[r.stair ?? 0];
     const at = (s) => {
       const k = Math.max(0, Math.min(239.99, ((s + c.door) / c.len) * 240)), i = Math.floor(k), f = k - i, a = c.table[i], b = c.table[i + 1];
       return [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f];
     };
     const p = at(r.d), q = at(r.d - 0.5), dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1;
-    const w = r.assist ? 0 : r.lane * (0.36 + Math.min(0.8, Math.max(0, r.d) * 0.12));
+    // 地下からの階段は細いので、出口に近いほど列をせばめる
+    const w = r.assist ? 0 : r.lane * (0.36 + (this.line === 'easy' ? Math.min(0.8, Math.max(0, r.d) * 0.12) : exit ? 0.45 * Math.sin(Math.PI * Math.min(1, Math.max(0, r.d) / (-exit - 5))) : 0.3));
     out.x = p[0] - (dz / l) * w; out.y = p[1]; out.z = p[2] + (dx / l) * w; out.yaw = Math.atan2(dx, dz);
     // 階段では段に合わせる
+    if (exit && !r.assist) { out.y = out.z < exit ? -Math.ceil((exit - out.z) / 0.29) * 0.172 : 0; return out; }
     if (out.y > 0.02 && out.y < 3.76) out.y = Math.min(3.784, Math.max(0, Math.ceil((-28 - out.z) / 0.29)) * 0.172);
     return out;
   }
@@ -173,9 +244,8 @@ export class View {
   }
   // 重いときは、画面の細かさを自動で下げる
   slower() {
-    if (this.ratio <= 0.8) return;
-    this.ratio = Math.max(0.8, this.ratio * 0.82);
-    this.size(this.w, this.h);
+    if (this.ratio > (this.level === 2 ? 0.65 : 1)) { this.ratio = Math.max(this.level === 2 ? 0.65 : 1, this.ratio * 0.82); this.size(this.w, this.h); }
+    else this.wish = Math.min(2, this.level + 1);     // 塗り方の切りかえは一瞬止まるので、次の駅で行う
   }
 
   // 裏で読み込む、顔の場面の素材
@@ -184,7 +254,8 @@ export class View {
   setStation(i) {
     const [sky, tint, light] = HOURS[Math.min(i, HOURS.length - 1)];
     this.sky.material.color.setRGB(...sky); this.scene.fog.color.setRGB(0.55, 0.66, 0.73).multiply(this.sky.material.color).multiplyScalar(0.5);
-    for (const m of this.lit) { this.people.tint.setRGB(...tint); m.color.copy(m.userData.base ??= m.color.clone()).multiply(this.people.tint); }
+    if (this.wish > this.level) this.setLevel(this.wish);
+    for (const m of Object.values(this.sets).flatMap((s) => s.lit)) { this.people.tint.setRGB(...tint); m.color.copy(m.userData.base ??= m.color.clone()).multiply(this.people.tint); }
     this.people.tint.setRGB(...tint); this.expo = 1.12 * light;
   }
 
@@ -201,7 +272,7 @@ export class View {
     this.ring.visible = false;
     let hero = null;
     for (const r of round.runners) {
-      if (r.d > 34 || list.length >= 28) continue;
+      if (r.d > 34 || list.length >= 40) continue;
       const p = this.place(r, { r });
       let ph = this.phase.get(r.id) ?? r.seed * 6.28;
       const before = Math.floor(ph / Math.PI), len = r.v < 2.4 ? 0.3 + r.v * 0.26 : 0.5 + r.v * 0.17;
@@ -216,6 +287,8 @@ export class View {
       if (act && (p.x < 0.2 || (p.x < 4.4 && Math.abs(p.z - HERO_Z) < 1.1))) continue;   // 顔の手前と、すぐ後ろを空ける
       list.push(p);
     }
+    // 朝ラッシュの車内に立っている人
+    if (this.line === 'rush' && !act && this.level < 2) for (const r of RIDERS) list.push({ r, x: r.x, y: 0, z: r.z - this.shift, yaw: r.yaw, ph: 1.57, dist: 14 + r.z * 0 });
     if (act && !hero) hero = { r: act.r, ph: 0 };
     if (hero) {
       // 黄色い線の外に立つ人を、閉まったドアの窓ごしに映す

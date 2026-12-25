@@ -1,8 +1,9 @@
 // 自動プレイで「癖が読めるほど勝てるか」を確かめる。 npm run sim
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
-import { CONFIG } from '../src/config.js';
+import { CONFIG as BASE, forLine } from '../src/config.js';
 import { Round, DT, rng } from '../src/sim.js';
 
+const CONFIG = forLine(BASE, workerData?.line ?? 'easy');
 const REACT = 0.18; // 見てから指が動くまで
 const bodyT = (r) => CONFIG.door.bodyDepth / Math.max(r.v, 1);
 
@@ -55,12 +56,13 @@ function plan(R, s, reads, bail, care = true) {
 
 const N = 300;
 function measure(bot) {
+  let peak = 0;
   const byGame = Array(N).fill(0), rate = [], tot = { face: 0, ok: 0, hit: 0, t: 0, onTime: 0, stop: 0, ref: 0, pt: 0 };
   for (let i = 0; i < CONFIG.rounds; i++) {
     let ok = 0;
     for (let g = 0; g < N; g++) {
       const R = new Round(CONFIG, i, 1000 * g + i), s = { c: 0, rand: rng(g * 7 + i) };
-      while (!R.done && R.t < 60) { if (!R.locked) bot(R, s); R.step(DT); }
+      while (!R.done && R.t < 60) { peak = Math.max(peak, R.runners.length); if (!R.locked) bot(R, s); R.step(DT); }
       ok += R.success; byGame[g] += R.success; tot.face += R.done === 'depart' && !!R.almost; tot.stop += R.done === 'stopped'; tot.ref += R.done === 'refused'; tot.pt += R.points; tot.hit += R.contacts > 0; tot.t += R.t; tot.onTime += R.success && R.delay < 1;
     }
     rate.push(Math.round((100 * ok) / N)); tot.ok += ok;
@@ -68,10 +70,10 @@ function measure(bot) {
   const M = N * CONFIG.rounds, p = (x) => Math.round((100 * x) / M);
   // 6駅のうち5駅以上（75%より上）成功した割合
   let win = 0; for (const n of byGame) win += (100 * n) / CONFIG.rounds > CONFIG.machine;
-  return `  機械に勝つ ${Math.round((100 * win) / N)}%  あと一歩の顔 ${p(tot.face)}%  成功率 ${p(tot.ok)}%  定時 ${p(tot.onTime)}%  接触あり ${p(tot.hit)}%  合図で失敗 ${p(tot.stop)}%  待たず ${p(tot.ref)}%  得点 ${Math.round(tot.pt / N)}  1回 ${(tot.t / M).toFixed(1)}秒  回ごと ${rate.join(' ')}`;
+  return `  機械に勝つ ${Math.round((100 * win) / N)}%  あと一歩の顔 ${p(tot.face)}%  成功率 ${p(tot.ok)}%  定時 ${p(tot.onTime)}%  接触あり ${p(tot.hit)}%  合図で失敗 ${p(tot.stop)}%  待たず ${p(tot.ref)}%  最多 ${peak}人  得点 ${Math.round(tot.pt / N)}  1回 ${(tot.t / M).toFixed(1)}秒  回ごと ${rate.join(' ')}`;
 }
 if (isMainThread) {
-  for (const name of Object.keys(bots)) {
-    new Worker(new URL(import.meta.url), { workerData: name }).on('message', (m) => console.log(`${name}\n${m}`));
+  for (const line of Object.keys(BASE.lines)) for (const name of Object.keys(bots)) {
+    new Worker(new URL(import.meta.url), { workerData: { name, line } }).on('message', (m) => console.log(`[${line}] ${name}\n${m}`));
   }
-} else parentPort.postMessage(measure(bots[workerData]));
+} else parentPort.postMessage(measure(bots[workerData.name]));

@@ -9,6 +9,7 @@ const { MeshoptSimplifier: M } = await import(pathToFileURL(path));
 await M.ready;
 const NEAR = { cloth: 4200, shoes: 700, skin: 2400, hair: 1800, eye: 80, brow: 60 };
 const FAR = { cloth: 900, shoes: 130, skin: 900, hair: 520, eye: 24, brow: 0 };
+const MIN = { cloth: 330, shoes: 50, skin: 260, hair: 200, eye: 0, brow: 0 };   // 15mより遠い人と、弱い端末用
 const ids = JSON.parse(readFileSync(DIR + '/ids.json'));
 const head = { people: [] }, chunks = []; let at = 0;
 const put = (a) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), pad = Buffer.alloc((4 - (b.length % 4)) % 4), o = at; chunks.push(b, pad); at += b.length + pad.length; return [o, a.length]; };
@@ -20,7 +21,7 @@ for (const id of ids) {
   const pos = f('pos', 3), nrm = f('nrm', 3), uv = f('uv', 2), jw = f('jw', 4), tint = f('tint', 1), ao = f('ao', 1), ji = new Uint8Array(buf, A.ji, n * 4);
   const at5 = new Float32Array(n * 5);
   for (let i = 0; i < n; i++) at5.set([nrm[i * 3], nrm[i * 3 + 1], nrm[i * 3 + 2], uv[i * 2] * 4, uv[i * 2 + 1] * 4], i * 5);
-  const lods = [NEAR, FAR].map((goal) => {
+  const lods = [NEAR, FAR, MIN].map((goal) => {
     const out = [];
     for (const [k, [o, c]] of Object.entries(p.parts)) {
       if (!goal[k]) continue;
@@ -42,7 +43,7 @@ for (const id of ids) {
   });
   const rec = { id, height: p.height, joints: p.joints };
   for (const k in q) rec[k] = put(q[k]);
-  rec.near = put(Uint16Array.from(lods[0], (i) => map[i])); rec.far = put(Uint16Array.from(lods[1], (i) => map[i]));
+  rec.near = put(Uint16Array.from(lods[0], (i) => map[i])); rec.far = put(Uint16Array.from(lods[1], (i) => map[i])); rec.min = put(Uint16Array.from(lods[2], (i) => map[i]));
   head.people.push(rec);
   copyFileSync(`${DIR}/${id}.webp`, `${OUT}/${id}.webp`);
   console.log(id, m, '頂点', lods.map((l) => l.length / 3));

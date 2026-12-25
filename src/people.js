@@ -7,6 +7,7 @@ const SHIRT = [[.95, .95, .95], [.16, .24, .42], [.75, .22, .18], [.24, .42, .34
 const SUIT = [[1, 1, 1], [.62, .62, .66], [1.35, 1.28, 1.15], [.85, .95, 1.15], [.45, .45, .47]];
 const BAGS = [0x2a1a12, 0x6a3a1e, 0x141416, 0x7d1f1a, 0x24344a];
 import { Faces, LOOKS } from './faces.js';
+const STAND = { type: 'steady', v: 0, tell: 0, seed: 0.5, state: 'in' };
 const CROWD = ['suit', 'tee', 'boss', 'lady', 'pony', 'vest', 'long'];
 export const SUN_DIR = new THREE.Vector3(0.8, 0.5, 0.22).normalize();
 
@@ -31,8 +32,13 @@ const slab = (w, h, d, r, bevel = 0.012) => {
   return g;
 };
 
+// [細かい形を使う距離, 中くらいの形を使う距離]。0=パソコン 1=スマホ 2=弱い端末
+const FAR = [[20, 99], [9, 17], [4.5, 9]];
+// 遠くて小さく見える人の姿勢は、2コマか3コマに1回だけ計算する: [2コマに1回の距離, 3コマに1回の距離]
+const LAZY = [[24, 99], [12, 22], [7, 14]];
+
 export class People {
-  constructor(scene, light) { this.scene = scene; this.light = light; this.used = new Map(); this.free = {}; this.faces = new Faces(); this.tint = new THREE.Color(1, 1, 1); }
+  constructor(scene, light) { this.scene = scene; this.level = light ? 1 : 0; this.used = new Map(); this.free = {}; this.faces = new Faces(); this.tint = new THREE.Color(1, 1, 1); }
 
   build(buffer, textures, env) {
     const n = new Uint32Array(buffer, 0, 1)[0], head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), base = 4 + n;
@@ -45,7 +51,7 @@ export class People {
       };
       const geo = (k) => { const g = new THREE.BufferGeometry(); Object.assign(g.attributes, shared); g.setIndex(at(k, Uint16Array, 1)); return g; };
       const J = p.joints.map((j) => new THREE.Vector3(...j));
-      this.kind[p.id] = { near: geo('near'), far: geo('far'), J, map: textures[p.id], thigh: J[13].y - J[15].y, shin: J[15].y - J[17].y };
+      this.kind[p.id] = { near: geo('near'), far: geo('far'), min: geo('min'), J, map: textures[p.id], thigh: J[13].y - J[15].y, shin: J[15].y - J[17].y };
       this.free[p.id] = [];
     }
     const L = (c, r = 0.55, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, envMap: env });
@@ -68,13 +74,15 @@ export class People {
     const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 32);
     gr.addColorStop(0, 'rgba(0,0,0,.72)'); gr.addColorStop(0.45, 'rgba(0,0,0,.36)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
     x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-    this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 0.95).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), 40);
+    this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 0.95).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), 48);
     this.shade.frustumCulled = false; this.shade.renderOrder = 1;
     this.scene.add(this.shade);
   }
 
-  material(map) {
-    const m = new THREE.MeshStandardMaterial({ map, roughness: 0.78, envMap: this.env, envMapIntensity: 1.15, alphaTest: 0.42, side: THREE.DoubleSide });
+  // 弱い端末では、映り込みのない軽い塗り方にする
+  material(map, weak = this.level === 2) {
+    const base = { map, alphaTest: 0.42, side: THREE.DoubleSide };
+    const m = weak ? new THREE.MeshLambertMaterial(base) : new THREE.MeshStandardMaterial({ ...base, roughness: 0.78, envMap: this.env, envMapIntensity: 1.15 });
     const u = (m.userData.u = { uTint: { value: new THREE.Color(1, 1, 1) }, uSun: { value: 1 }, uDir: { value: new THREE.Vector3() } });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
@@ -90,14 +98,31 @@ export class People {
   make(id) {
     const k = this.kind[id], b = this.bones.map((n, i) => { const o = new THREE.Bone(), p = this.parents[i]; o.position.copy(k.J[i]); if (p >= 0) o.position.sub(k.J[p]); return o; });
     this.parents.forEach((p, i) => { if (p >= 0) b[p].add(b[i]); });
+    // 骨は scene に入れない。入れると、毎コマ同じ計算が二重に走る
     const root = new THREE.Group(); root.add(b[0]); root.updateMatrixWorld(true);
     const sk = new THREE.Skeleton(b), mat = this.material(k.map), two = new THREE.Matrix4().makeScale(2, 2, 2);
-    const mesh = (g) => { const m = new THREE.SkinnedMesh(g, mat); m.bind(sk, two); m.frustumCulled = false; return m; };
+    const mesh = (g) => { const m = new THREE.SkinnedMesh(g, mat); m.bind(sk, two); return this.still(m); };
     const bag = new THREE.Mesh(this.bagGeo, this.bagMat[0]);
-    const o = { id, k, root, b, B: Object.fromEntries(this.bones.map((n, i) => [n, b[i]])), near: mesh(k.near), far: mesh(k.far), mat, bag };
-    this.scene.add(root, o.near, o.far, bag);
-    o.two = two; o.sk = sk;
+    const o = { id, k, root, b, B: Object.fromEntries(this.bones.map((n, i) => [n, b[i]])), near: mesh(k.near), far: mesh(k.far), min: mesh(k.min), mat, bag };
+    this.scene.add(o.near, o.far, o.min, bag);
+    // 姿勢を計算したコマだけ、骨の情報を送り直す
+    const send = sk.update.bind(sk); sk.update = () => { if (o.moved) { o.moved = false; send(); } };
+    o.two = two; o.sk = sk; o.moved = true; o.age = 9; o.hug = 0;
     return o;
+  }
+
+  // 位置の計算がいらない形（頂点は骨だけで動く）
+  still(m) { m.frustumCulled = m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; return m; }
+  hide(o) { o.near.visible = o.far.visible = o.min.visible = o.bag.visible = false; if (o.bust) o.bust.visible = false; }
+  // 画質の段を変える。塗り方が変わるときは、作ってある人をすべて塗り直す
+  setLevel(n) {
+    const redo = (n === 2) !== (this.level === 2); this.level = n;
+    if (!redo) return;
+    this.sun ??= new THREE.HemisphereLight(0xdfe8ee, 0x8d857a, 3.1);
+    if (n === 2) this.scene.add(this.sun); else this.scene.remove(this.sun);
+    const swap = (old) => { const m = this.material(old.map, n === 2); m.color.copy(old.color); m.alphaTest = old.alphaTest; m.userData.u.uTint.value.copy(old.userData.u.uTint.value); old.dispose(); return m; };
+    for (const o of [...this.used.values(), ...Object.values(this.free).flat()]) { o.mat = swap(o.mat); for (const m of [o.near, o.far, o.min, o.bust]) if (m) m.material = o.mat; }
+    if (this.faces.ready) for (const m of [this.faces.head, this.faces.bits]) m.material = swap(m.material);
   }
 
   get(r) {
@@ -109,18 +134,17 @@ export class People {
     o.mat.userData.u.uTint.value.setRGB(...c);
     o.bag.material = this.bagMat[Math.floor(r.seed * 41) % this.bagMat.length];
     o.size = 0.97 + ((r.seed * 13) % 1) * 0.06;
-    o.root.visible = true;
-    this.used.set(r.id, o);
+    this.used.set(r.id, o); r.look = id; o.age = 9;
     return o;
   }
   release(keep) {
     for (const [id, o] of this.used) if (!keep.has(id)) {
-      o.near.visible = o.far.visible = o.bag.visible = false; if (o.bust) o.bust.visible = false;
+      this.hide(o);
       this.free[o.id].push(o); this.used.delete(id);
     }
   }
   // 遊び始める前に、使いそうな人数分を作っておく
-  warm(n) { for (let i = 0; i < n; i++) for (const id of CROWD) { const o = this.make(id); o.near.visible = o.far.visible = o.bag.visible = false; this.free[id].push(o); } }
+  warm(n) { for (let i = 0; i < n; i++) for (const id of CROWD) { const o = this.make(id); this.hide(o); this.free[id].push(o); } }
 
   // 姿勢を決める。ph は歩みの位相（2πで左右1歩ずつ）
   pose(o, r, ph, time, tell) {
@@ -204,20 +228,24 @@ export class People {
     Object.assign(this, { v1, v2, q1, q2 });
     for (const { r, x, y, z, yaw, ph, dist, act } of list) {
       keep.add(r.id);
-      const o = this.get(r), hug = this.pose(o, r, ph, time, tell);
-      o.root.position.set(x, y, z); o.root.rotation.y = yaw; o.root.scale.setScalar(o.size);
-      o.root.updateMatrixWorld(true);
+      const o = this.get(r), [half, third] = LAZY[this.level];
+      if (++o.age >= (act || dist < half ? 1 : dist < third ? 2 : 3)) {
+        o.age = 0; o.moved = true; o.hug = this.pose(o, act ? STAND : r, ph, time, tell);
+        o.root.position.set(x, y, z); o.root.rotation.y = yaw; o.root.scale.setScalar(o.size);
+        o.root.updateMatrixWorld(true);
+      }
+      const hug = o.hug;
       o.mat.color.copy(this.tint);
-      const near = dist < (this.light ? 13 : 20);
-      o.near.visible = near; o.far.visible = !near; if (o.bust) o.bust.visible = false;
+      const [a, b] = FAR[this.level];
+      o.near.visible = dist < a; o.far.visible = dist >= a && dist < b; o.min.visible = dist >= b; if (o.bust) o.bust.visible = false;
       o.mat.userData.u.uSun.value = sunAt(x, y); o.mat.userData.u.uDir.value.copy(this.sunView);
       if (act && this.faces.ready) {
-        if (!o.bust) { o.bust = new THREE.SkinnedMesh(o.k.bust, o.mat); o.bust.bind(o.sk, o.two); o.bust.frustumCulled = false; this.scene.add(o.bust); }
-        o.near.visible = o.far.visible = false; o.bust.visible = true;
+        if (!o.bust) { o.bust = new THREE.SkinnedMesh(o.k.bust, o.mat); o.bust.bind(o.sk, o.two); this.still(o.bust); this.scene.add(o.bust); }
+        o.near.visible = o.far.visible = o.min.visible = false; o.bust.visible = true;
         this.act(o, act.name, act.k, time); this.faces.show(o, act.name, act.k, time);
         this.eye = o.B.head.getWorldPosition(this.eye ?? new THREE.Vector3());
       }
-      o.bag.visible = !!r.bag && !act;
+      o.bag.visible = !!r.bag && !act && dist < (this.level === 2 ? 15 : 26);
       if (o.bag.visible) {
         const h = o.B.handR;
         v1.set(-0.01, -0.085, 0.02).applyMatrix4(h.matrixWorld); v1.y -= 0.185; h.getWorldQuaternion(q1);
@@ -228,7 +256,7 @@ export class People {
       }
       if (r.type === 'cane') { this.cane.visible = true; this.cane.position.set(0, -0.06, 0.02).applyMatrix4(o.B.handR.matrixWorld); this.cane.scale.y = max(0.6, (this.cane.position.y - y) / 0.81); this.cane.rotation.set(0.1 * cos(ph), yaw, 0); }
       if (r.type === 'stroller') { this.stroller.visible = true; this.stroller.position.set(x + sin(yaw) * 0.86, y, z + cos(yaw) * 0.86); this.stroller.rotation.y = yaw; }
-      if (n < 40) this.shade.setMatrixAt(n++, this.m.makeRotationY(yaw).setPosition(x, y + 0.012, z));
+      if (n < 48) this.shade.setMatrixAt(n++, this.m.makeRotationY(yaw).setPosition(x, y + 0.012, z));
     }
     this.shade.count = n; this.shade.instanceMatrix.needsUpdate = true;
     this.release(keep);
