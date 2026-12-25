@@ -83,7 +83,7 @@ jobs:
           動作確認用の APK です（デバッグ署名。Google Play 版ではありません）。
 
           Android 端末でこのページを開き、下の shasho.apk をタップしてインストールしてください。
-          途中で「提供元不明のアプリ」のインストールを許可する必要があります。
+          広告はテスト用です。途中で「提供元不明のアプリ」のインストールを許可する必要があります。
 
           ビルド: v${VERSION_NAME} (build ${VERSION_CODE}) / コミット ${GITHUB_SHA}
           NOTES
@@ -101,6 +101,16 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      # Google Play 版だけ本番の広告に切り替える（動作確認用 APK はテスト広告のまま）
+      - name: Switch ads to production for the release build
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          ADMOB_MODE=production npm run build:app
+          npx cap copy android
+          if grep -Eq "(banner|interstitial|rewarded): ''" src/ads.js; then
+            echo "::warning::本番の AdMob の ID がそろっていません。ID のない種類の広告は、この AAB では出ません"
+          fi
 
       - name: Build signed release AAB (Google Play)
         if: env.HAS_KEYSTORE == 'true'

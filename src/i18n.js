@@ -1,6 +1,7 @@
 import { KEYS2, T2 } from './i18n2.js';
 import { KEYS3, T3 } from './i18n3.js';
 import { KEYS4, T4 } from './i18n4.js';
+import { KEYS5, T5 } from './i18n5.js';
 // 20言語の文。{n} には数字が入る。題名は、日本語以外では各言語で意味の通るもの。
 const KEYS = ['title', 'start', 'how', 'back', 'loading', 'wait', 'hold', 'letgo', 'onTime', 'late', 'touched', 'reopened', 'sprint', 'quit', 'why', 'rate', 'delay', 'touches', 'next', 'again', 'share', 'copied', 'shareText', 'home', 'goal', 'touchCtl', 'pcCtl', 'release', 'signs', 'rule', 'lang'];
 const T = {
@@ -29,7 +30,7 @@ export const LANGS = Object.keys(T).map((id) => ({ id, name: T[id][0] }));
 export const RTL = ['ar', 'ur'];
 export function strings(id) {
   const row = T[id] ?? T.en;
-  return Object.fromEntries([...KEYS.map((k, i) => [k, row[i + 1]]), ...KEYS2.map((k, i) => [k, (T2[id] ?? T2.en)[i]]), ...KEYS3.map((k, i) => [k, (T3[id] ?? T3.en)[i]]), ...KEYS4.map((k, i) => [k, (T4[id] ?? T4.en)[i]])]);
+  return Object.fromEntries([...KEYS.map((k, i) => [k, row[i + 1]]), ...KEYS2.map((k, i) => [k, (T2[id] ?? T2.en)[i]]), ...KEYS3.map((k, i) => [k, (T3[id] ?? T3.en)[i]]), ...KEYS4.map((k, i) => [k, (T4[id] ?? T4.en)[i]]), ...KEYS5.map((k, i) => [k, (T5[id] ?? T5.en)[i]])]);
 }
 export function pickLang(saved) {
   const ask = [new URLSearchParams(location.search).get('lang'), saved, ...(navigator.languages ?? [navigator.language])];

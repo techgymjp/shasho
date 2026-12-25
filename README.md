@@ -13,9 +13,10 @@
 | `src/people.js` | 人の表示と、関節の動かし方（癖の見た目もここ） |
 | `src/faces.js` | 「あと一歩の顔」。表情の種類と大きさ |
 | `src/audio.js` | 音（すべて自作の合成音） |
-| `src/i18n.js`、`src/i18n2.js`、`src/i18n3.js`、`src/i18n4.js` | 20言語の文 |
+| `src/i18n.js`、`src/i18n2.js`、`src/i18n3.js`、`src/i18n4.js`、`src/i18n5.js` | 20言語の文 |
 | `assets/` | 形、画像、焼き込みの光（`tools/assets` で作ったもの） |
 | `src/main.js` | 画面の切りかえと操作 |
+| `src/ads.js` | アプリのときだけの広告（AdMob） |
 | `src/native.js` | アプリのときだけの処理（戻るボタン、画像つきの共有） |
 | `sw.js`、`manifest.webmanifest` | 電波がなくても遊ぶ、ホーム画面に置くための設定 |
 | `android/`、`scripts/build-web.cjs` | Androidアプリ |
@@ -33,7 +34,24 @@
 
 ## Androidアプリ
 
-techgymjp/russell と同じ構成（Capacitor 8、パッケージ名 `jp.techgym.shasho`）。広告は入れていない。
+techgymjp/russell と同じ構成（Capacitor 8、パッケージ名 `jp.techgym.shasho`）。
+
+- リリース画面：https://github.com/techgymjp/shasho/releases/tag/android-latest
+- APK：https://github.com/techgymjp/shasho/releases/latest/download/shasho.apk
+
+<img src="docs/apk-qr.png" width="200" alt="リリース画面のQRコード">
+
+### 広告（アプリだけ。ウェブ版には出ない）
+
+| 種類 | 出す場面 |
+|---|---|
+| バナー | タイトル、遊び方、一時停止、結果の画面の下。遊んでいる間は出さない |
+| 全画面 | 遊び始める、もう一度、一時停止からの再開、タイトルへ戻る、のたび |
+| 動画（見るかどうかは選べる） | 失敗した駅を、同じ条件でやり直せる（1回の挑戦で3回まで。`src/config.js` の `ads`）。回数は結果とシェア文に出す |
+
+本番のIDは `src/ads.js` の `production` と、`android/app/src/main/res/values/strings.xml` の `admob_app_id` に入れる。確認用APKはテスト広告、Google Play 用のAABだけが本番の広告になる。本番の広告は自分でタップしない。
+
+### ビルド
 
 - `main` に push すると GitHub Actions が確認用APKを作り、リリースに載せる。版の番号は `package.json` の `version`
 - Actions の「Android check」を手で動かすと、仮想端末にAPKを入れ、電波なしで遊べるか、共有と戻るボタンが動くかを確かめる
@@ -50,3 +68,7 @@ techgymjp/russell と同じ構成（Capacitor 8、パッケージ名 `jp.techgym
 - 必要なPythonの部品：`numpy pillow embreex`
 
 3Dの描画に three.js（MIT、`vendor/three-LICENSE.txt`）を使用。
+
+## ライセンス
+
+著作権はテックジム株式会社に帰属します。許可なく複製・改変・再配布、ウェブサイトやアプリとして公開・販売することはできません。テックジムの受講生が学習目的で使うことは許可します（商用利用は禁止）。くわしくは [LICENSE](LICENSE) を見てください。three.js と、人物の元データ（MakeHuman、CC0）は、それぞれのライセンスのままです。

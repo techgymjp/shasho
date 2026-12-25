@@ -33,7 +33,9 @@
     <div id="pips"></div>
     <div id="total" dir="ltr"></div>
     <div id="clock"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><b id="time" dir="ltr"></b></div>
+    <button id="pauseBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></svg></button>
   </div>
+  <b id="count" dir="ltr"></b>
   <p id="tip"></p>
   <div id="stop"><small></small><b></b></div>
   <p id="line"><b></b><span></span></p>
@@ -68,12 +70,28 @@
     <h3 data-t="rush"></h3>
     <p data-t="rushTip"></p>
     <button id="backHow" class="main" data-t="back"></button>
-    <p id="foot"><a id="privacy" data-t="privacy" target="_blank" rel="noopener"></a> <span id="ver" dir="ltr"></span></p>
+    <p id="foot"><a id="privacy" data-t="privacy" target="_blank" rel="noopener"></a> <button id="adSet" class="plain" data-t="adSet" hidden></button> <span id="ver" dir="ltr"></span></p>
+  </section>
+
+  <section id="pause" class="over">
+    <div class="col">
+      <h2 data-t="paused"></h2>
+      <button id="resume" class="main" data-t="resume"></button>
+      <button id="quitGame" data-t="home"></button>
+    </div>
+  </section>
+  <section id="offer" class="over">
+    <div class="col">
+      <button id="redo" class="main"></button>
+      <button id="giveUp" data-t="nextSt"></button>
+      <i id="redoBar"></i>
+    </div>
   </section>
 
   <section id="result">
     <h2 id="verdict"></h2>
     <div id="race"><div class="me"><span data-t="you"></span><i><u id="barMe"></u></i><b id="rate" dir="ltr"></b></div><div><span data-t="machine"></span><i><u id="barIt"></u></i><b id="itRate" dir="ltr"></b></div></div>
+    <p id="redos"></p>
     <figure id="best"><figcaption data-t="face"></figcaption><canvas id="photo" width="600" height="600"></canvas><p id="quote"><b></b><span></span></p></figure>
     <div id="faces"></div>
     <div class="col">

@@ -13,7 +13,7 @@ button:focus-visible,select:focus-visible{outline:4px solid var(--sun);outline-o
 .plain{background:none;box-shadow:none}
 .col{display:grid;gap:12px;width:100%;max-width:320px;margin-inline:auto}
 
-section{position:absolute;inset:0;display:none;padding:max(24px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));touch-action:pan-y}
+section{position:absolute;inset:0;display:none;padding:max(24px,env(safe-area-inset-top)) 22px calc(max(24px,env(safe-area-inset-bottom)) + var(--banner-h,0px));touch-action:pan-y}
 [data-screen=title] #title,[data-screen=how] #how,[data-screen=result] #result{display:flex;flex-direction:column}
 #title{justify-content:space-between}
 h1{font-size:clamp(36px,min(11.5vw,7.4vh),62px);line-height:1.12;font-weight:900;text-align:center;color:#fff;background:var(--door);margin:max(0px,env(safe-area-inset-top)) -22px 0;padding:22px 18px;border-block:8px solid var(--ink);text-wrap:balance;word-break:auto-phrase}
@@ -119,3 +119,17 @@ dt{font-size:14px;line-height:1.3}dd{font-size:26px;font-weight:900;margin:0}
 /* 発車したあと、次の駅までの暗転 */
 #veil{position:absolute;inset:0;background:var(--ink);opacity:0;pointer-events:none;transition:opacity .28s}
 #veil.on{opacity:1}
+/* 一時停止と、失敗した駅のやり直し */
+[data-screen=pause] #pause,[data-screen=offer] #offer{display:flex;flex-direction:column}
+.over{background:#2a2024cc}
+.over .col{margin:auto;width:100%;max-width:320px}
+.over h2{color:#fff}
+#pauseBtn{pointer-events:auto;min-height:44px;width:44px;padding:0;margin-inline-start:8px;display:grid;place-items:center;box-shadow:none;touch-action:none}
+#pauseBtn svg{width:24px}
+#clock{margin-inline-start:auto}#total.on+#clock{margin-inline-start:0}
+#count{position:absolute;inset:0 0 30%;display:grid;place-items:center;font-size:120px;font-weight:900;color:#fff;-webkit-text-stroke:14px var(--ink);paint-order:stroke fill;pointer-events:none}
+#count:empty,#redos:empty{display:none}
+#redos{text-align:center;font-size:15px}
+#redoBar{display:block;height:8px;border-radius:4px;background:var(--sun);transform-origin:0}
+@keyframes drain{to{transform:scaleX(0)}}
+#adSet{font-size:14px;min-height:40px;padding:8px;text-decoration:underline}#adSet[hidden]{display:none}
