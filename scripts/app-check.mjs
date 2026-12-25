@@ -29,7 +29,7 @@ ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
   if (m.id) wait[m.id]?.(m);
   if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
-  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? (a.preview ? JSON.stringify(a.preview.properties.map((p) => [p.name, p.value])) : a.description)).join(' '));
 };
 const send = (method, params = {}) => new Promise((r) => { wait[++id] = r; ws.send(JSON.stringify({ id, method, params })); });
 const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(expression + '\n' + JSON.stringify(r.result.exceptionDetails)); return r.result?.result?.value; };
@@ -63,8 +63,9 @@ ok('結果から戻る', await run("__game.screen === 'title'"));
 // 別の言語
 await run("(()=>{const l=document.querySelector('#lang');l.value='ar';l.onchange({target:l})})()"); await sleep(500); shot('arabic');
 sh('input keyevent 4'); await sleep(2000); ok('タイトルで戻ると終わる', !front().includes(ID));
-// Capacitor 自身が、ページを読み込む前に出す記録は数えない
-for (let i = errors.length; i--;) if (errors[i].includes('injecting safe area CSS')) errors.splice(i, 1);
+// Capacitor 自身が出す記録（ページを読み込む前の準備、共有を選ばずに閉じた）は数えない
+console.log('記録', [...new Set(errors)].join(' | '));
+for (let i = errors.length; i--;) if (errors[i].includes('injecting safe area CSS') || errors[i].includes('Share canceled')) errors.splice(i, 1);
 ok('エラーなし', !errors.length || (console.log(errors.join('\n')), false));
 ws.close();
 // うまくいかなかったときは、端末側の記録も出す

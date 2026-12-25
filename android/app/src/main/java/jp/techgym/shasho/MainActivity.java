@@ -1,6 +1,8 @@
 package jp.techgym.shasho;
 
+import android.graphics.Color;
 import android.os.Bundle;
+import android.view.View;
 import android.view.WindowManager;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -14,6 +16,10 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         // プレイ中に画面が暗くならないようにする
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        // カメラの穴をよけてできる帯を、白ではなくゲームの線の色にする
+        int ink = Color.rgb(42, 32, 36);
+        getWindow().getDecorView().setBackgroundColor(ink);
+        ((View) getBridge().getWebView().getParent()).setBackgroundColor(ink);
         hideSystemBars();
     }
 
